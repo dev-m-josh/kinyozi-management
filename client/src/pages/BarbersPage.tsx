@@ -1,0 +1,155 @@
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { z } from 'zod'
+import { Modal } from '../components/Modal'
+import { PasswordInput } from '../components/PasswordInput'
+import { api, type Barber } from '../lib/api'
+
+const createSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  phone: z.string().trim().min(9).max(16),
+  password: z.string().min(12, 'Use at least 12 characters').max(128),
+  notes: z.string().trim().max(2000),
+})
+const editSchema = createSchema.omit({ password: true })
+type CreateBarber = z.infer<typeof createSchema>
+type EditBarber = z.infer<typeof editSchema>
+
+export function BarbersPage() {
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<Barber | null>(null)
+  const queryClient = useQueryClient()
+  const barbersQuery = useQuery({
+    queryKey: ['barbers'],
+    queryFn: () => api<{ barbers: Barber[] }>('/barbers'),
+  })
+  const createForm = useForm<CreateBarber>({
+    resolver: zodResolver(createSchema),
+    defaultValues: { fullName: '', phone: '', password: '', notes: '' },
+  })
+  const editForm = useForm<EditBarber>({
+    resolver: zodResolver(editSchema),
+    defaultValues: { fullName: '', phone: '', notes: '' },
+  })
+
+  const refresh = async () => queryClient.invalidateQueries({ queryKey: ['barbers'] })
+  const createBarber = useMutation({
+    mutationFn: (values: CreateBarber) => api('/barbers', {
+      method: 'POST',
+      body: JSON.stringify(values),
+    }),
+    onSuccess: async () => {
+      await refresh()
+      setCreating(false)
+      createForm.reset()
+    },
+  })
+  const updateBarber = useMutation({
+    mutationFn: ({ id, values }: { id: string; values: EditBarber }) => api(`/barbers/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(values),
+    }),
+    onSuccess: async () => {
+      await refresh()
+      setEditing(null)
+    },
+  })
+  const changeStatus = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) => api(`/barbers/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
+    onSuccess: refresh,
+  })
+
+  const openEdit = (barber: Barber) => {
+    editForm.reset({
+      fullName: barber.full_name,
+      phone: barber.phone,
+      notes: barber.notes ?? '',
+    })
+    updateBarber.reset()
+    setEditing(barber)
+  }
+  const submitCreate = createForm.handleSubmit((values) => createBarber.mutate(values))
+  const submitEdit = editForm.handleSubmit((values) => {
+    if (editing) updateBarber.mutate({ id: editing.id, values })
+  })
+  const formatDate = (date: string) => new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Nairobi',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(date))
+
+  return (
+    <div className="page-stack">
+      <header className="page-heading">
+        <div><p className="eyebrow">Team management</p><h1>Employed barbers</h1></div>
+        <button className="primary-button" onClick={() => { createForm.reset(); createBarber.reset(); setCreating(true) }}>Add barber</button>
+      </header>
+      <section className="panel">
+        {barbersQuery.isPending ? <div className="empty-state">Loading barbers…</div>
+          : barbersQuery.error ? <div className="error-banner" role="alert">{barbersQuery.error.message}</div>
+            : !barbersQuery.data?.barbers.length ? <div className="empty-state">No barber accounts found.</div>
+              : <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Name</th><th>Phone</th><th>Joined</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead>
+                  <tbody>{barbersQuery.data.barbers.map((barber) => (
+                    <tr key={barber.id}>
+                      <td>{barber.full_name}</td><td>{barber.phone}</td><td>{formatDate(barber.joined_at)}</td>
+                      <td><span className={`status-pill ${barber.status.toLowerCase()}`}>{barber.status}</span></td>
+                      <td>{barber.notes || '—'}</td>
+                      <td className="table-actions">
+                        <button className="text-button" onClick={() => openEdit(barber)}>Edit</button>
+                        <button className="text-button" disabled={changeStatus.isPending} onClick={() => changeStatus.mutate({
+                          id: barber.id,
+                          status: barber.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                        })}>{barber.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</button>
+                      </td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>}
+        {changeStatus.error && <div className="error-banner inline-error" role="alert">{changeStatus.error.message}</div>}
+      </section>
+      {creating && (
+        <Modal title="Add employed barber" onClose={() => setCreating(false)}>
+          <form className="form-stack" onSubmit={submitCreate}>
+            <label>Full name<input {...createForm.register('fullName')} autoComplete="name" /></label>
+            {createForm.formState.errors.fullName && <small className="field-error">{createForm.formState.errors.fullName.message}</small>}
+            <label>Kenyan phone number<input type="tel" placeholder="0712 345 678" {...createForm.register('phone')} autoComplete="tel" /></label>
+            {createForm.formState.errors.phone && <small className="field-error">{createForm.formState.errors.phone.message}</small>}
+            <label>Temporary password<PasswordInput {...createForm.register('password')} autoComplete="new-password" /></label>
+            {createForm.formState.errors.password && <small className="field-error">{createForm.formState.errors.password.message}</small>}
+            <label>Notes <span className="optional">(optional)</span><textarea {...createForm.register('notes')} rows={3} /></label>
+            {createForm.formState.errors.notes && <small className="field-error">{createForm.formState.errors.notes.message}</small>}
+            {createBarber.error && <div className="error-banner" role="alert">{createBarber.error.message}</div>}
+            <div className="form-actions">
+              <button className="primary-button" disabled={createBarber.isPending}>{createBarber.isPending ? 'Creating…' : 'Create barber account'}</button>
+              <button type="button" className="secondary-button" onClick={() => setCreating(false)}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+      {editing && (
+        <Modal title={`Edit ${editing.full_name}`} onClose={() => setEditing(null)}>
+          <form className="form-stack" onSubmit={submitEdit}>
+            <label>Full name<input {...editForm.register('fullName')} /></label>
+            {editForm.formState.errors.fullName && <small className="field-error">{editForm.formState.errors.fullName.message}</small>}
+            <label>Kenyan phone number<input type="tel" {...editForm.register('phone')} /></label>
+            {editForm.formState.errors.phone && <small className="field-error">{editForm.formState.errors.phone.message}</small>}
+            <label>Notes <span className="optional">(optional)</span><textarea {...editForm.register('notes')} rows={3} /></label>
+            {updateBarber.error && <div className="error-banner" role="alert">{updateBarber.error.message}</div>}
+            <div className="form-actions">
+              <button className="primary-button" disabled={updateBarber.isPending}>{updateBarber.isPending ? 'Saving…' : 'Save changes'}</button>
+              <button type="button" className="secondary-button" onClick={() => setEditing(null)}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      )}
+    </div>
+  )
+}
