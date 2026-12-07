@@ -9,6 +9,7 @@ import { servicesRouter } from "./routes/services.js";
 import { salesRouter } from "./routes/sales.js";
 import { publicRouter } from "./routes/public.js";
 import { expensesRouter } from "./routes/expenses.js";
+import { reportsRouter } from "./routes/reports.js";
 
 const app = express();
 const allowedOrigins = (process.env.CLIENT_ORIGIN ?? "http://localhost:5173")
@@ -41,6 +42,7 @@ app.use("/api/customers", customersRouter);
 app.use("/api/services", servicesRouter);
 app.use("/api/sales", salesRouter);
 app.use("/api/expenses", expensesRouter);
+app.use("/api/reports", reportsRouter);
 
 app.use((_req, res) => {
     res.status(404).json({ error: "Not found" });

@@ -69,14 +69,45 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Africa/Nairobi',
   dateStyle: 'medium',
 }).format(new Date(`${value.slice(0, 10)}T12:00:00+03:00`))
+const dateTimeLabel = (value: string) => new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Africa/Nairobi',
+  dateStyle: 'medium',
+  timeStyle: 'short',
+}).format(new Date(value))
 
 function ExpensePeriodTable({
   title,
   rows,
+  periodType,
 }: {
   title: string
   rows: ExpenseSummary['daily']
+  periodType: 'day' | 'week' | 'month' | 'sixMonths' | 'year'
 }) {
+  const formatPeriod = (period: string) => {
+    if (periodType === 'sixMonths') {
+      const start = new Date(`${period.slice(0, 10)}T12:00:00+03:00`)
+      const end = new Date(start)
+      end.setMonth(end.getMonth() + 6)
+      end.setDate(0)
+      return `${dateLabel(period)} – ${dateLabel(end.toISOString().slice(0, 10))}`
+    }
+    if (periodType === 'month') {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Africa/Nairobi',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date(`${period.slice(0, 10)}T12:00:00+03:00`))
+    }
+    if (periodType === 'year') return period.slice(0, 4)
+    if (periodType === 'week') {
+      const end = new Date(`${period.slice(0, 10)}T12:00:00+03:00`)
+      end.setDate(end.getDate() + 6)
+      return `${dateLabel(period)} – ${dateLabel(end.toISOString().slice(0, 10))}`
+    }
+    return dateLabel(period)
+  }
+
   return (
     <section>
       <h2>{title}</h2>
@@ -85,7 +116,7 @@ function ExpensePeriodTable({
           <thead><tr><th>Period</th><th>Expenses</th><th>Total</th></tr></thead>
           <tbody>{rows.map((row) => (
             <tr key={row.period}>
-              <td>{dateLabel(row.period)}</td><td>{row.expense_count}</td><td>KSh {money(row.amount)}</td>
+              <td>{formatPeriod(row.period)}</td><td>{row.expense_count}</td><td>KSh {money(row.amount)}</td>
             </tr>
           ))}</tbody>
         </table></div>}
@@ -100,7 +131,7 @@ function ExpenseCategoryChart({ rows }: { rows: ExpenseSummary['totalsByCategory
     <section className="expense-category-chart">
       <div className="expense-category-chart-heading">
         <h2>Expenses by category</h2>
-        <p>Bar lengths are relative to the largest category total in this view.</p>
+        <p>Bar heights are relative to the largest category total in this view.</p>
       </div>
       {!rows.length ? <p className="expenses-no-periods">No category totals for this date range.</p>
         : <ul className="expense-category-bars">
@@ -111,10 +142,9 @@ function ExpenseCategoryChart({ rows }: { rows: ExpenseSummary['totalsByCategory
 
             return (
               <li className="expense-category-bar-row" key={row.category_id}>
-                <div className="expense-category-bar-label">
-                  <strong>{row.category}</strong>
-                  <span>{row.expense_count} {row.expense_count === 1 ? 'expense' : 'expenses'}</span>
-                </div>
+                <strong className={`expense-category-bar-amount ${isNegative ? 'negative' : ''}`}>
+                  KSh {money(row.amount)}
+                </strong>
                 <div
                   className={`expense-category-bar-track ${isNegative ? 'negative' : ''}`}
                   role="progressbar"
@@ -123,11 +153,12 @@ function ExpenseCategoryChart({ rows }: { rows: ExpenseSummary['totalsByCategory
                   aria-valuemax={100}
                   aria-valuenow={percentage}
                 >
-                  <div className="expense-category-bar-fill" style={{ width: `${percentage}%` }} />
+                  <div className="expense-category-bar-fill" style={{ height: `${percentage}%` }} />
                 </div>
-                <strong className={`expense-category-bar-amount ${isNegative ? 'negative' : ''}`}>
-                  KSh {money(row.amount)}
-                </strong>
+                <div className="expense-category-bar-label">
+                  <strong>{row.category}</strong>
+                  <span>{row.expense_count} {row.expense_count === 1 ? 'expense' : 'expenses'}</span>
+                </div>
               </li>
             )
           })}
@@ -141,7 +172,9 @@ function ExpenseCategoryChart({ rows }: { rows: ExpenseSummary['totalsByCategory
 
 export function ExpensesPage({ role }: { role: UserRole }) {
   const [section, setSection] = useState<'expenses' | 'salary'>('expenses')
+  const [summaryPeriod, setSummaryPeriod] = useState<'daily' | 'weekly' | 'monthly' | 'sixMonths' | 'yearly'>('monthly')
   const [formMode, setFormMode] = useState<'expense' | 'salary' | null>(null)
+  const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null)
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [categoriesOpen, setCategoriesOpen] = useState(false)
   const [categoryFormOpen, setCategoryFormOpen] = useState(false)
@@ -354,6 +387,16 @@ export function ExpensesPage({ role }: { role: UserRole }) {
               categories.refetch()
               setCategoriesOpen(true)
             }}>Manage categories</button>}
+            {section === 'expenses' && <label className="expense-summary-period">
+              <span>Summary</span>
+              <select value={summaryPeriod} onChange={(event) => setSummaryPeriod(event.target.value as typeof summaryPeriod)}>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+                <option value="sixMonths">6 months</option>
+                <option value="yearly">Yearly</option>
+              </select>
+            </label>}
             {section === 'expenses' && <button className="primary-button" type="button" onClick={startExpense} disabled={categories.isPending || !activeCategories.some((item) => item.name !== 'Salaries')}>Record expense</button>}
             {section === 'salary' && <button className="primary-button" type="button" onClick={startSalary}>Record salary</button>}
           </div>
@@ -388,34 +431,47 @@ export function ExpensesPage({ role }: { role: UserRole }) {
               : summary.data && <div className="expense-summary">
                 <div className="expense-summary-total"><span>Total expenses</span><strong>KSh {money(summary.data.total)}</strong></div>
                 <ExpenseCategoryChart rows={summary.data.totalsByCategory} />
-                <ExpensePeriodTable title="Daily summary" rows={summary.data.daily} />
-                <ExpensePeriodTable title="Weekly summary" rows={summary.data.weekly} />
-                <ExpensePeriodTable title="Monthly summary" rows={summary.data.monthly} />
-                <ExpensePeriodTable title="Yearly summary" rows={summary.data.yearly} />
+                <ExpensePeriodTable
+                  title={`${summaryPeriod === 'sixMonths' ? '6 months' : summaryPeriod[0].toUpperCase() + summaryPeriod.slice(1)} summary`}
+                  rows={summary.data[summaryPeriod === 'daily' ? 'daily'
+                    : summaryPeriod === 'weekly' ? 'weekly'
+                      : summaryPeriod === 'monthly' ? 'monthly'
+                        : summaryPeriod === 'sixMonths' ? 'sixMonths' : 'yearly']}
+                  periodType={summaryPeriod === 'daily' ? 'day'
+                    : summaryPeriod === 'weekly' ? 'week'
+                      : summaryPeriod === 'monthly' ? 'month'
+                        : summaryPeriod === 'sixMonths' ? 'sixMonths' : 'year'}
+                />
               </div>}
           {expenses.isPending ? <div className="empty-state">Loading expenses…</div>
             : expenses.error ? <div className="error-banner inline-error" role="alert">{expenses.error.message}</div>
               : !expenses.data?.expenses.length ? <div className="empty-state">No expenses match these dates.</div>
                 : <div className="table-wrap">
                   <table>
-                    <thead><tr><th>Date incurred</th><th>Title</th><th>Category</th><th>Type</th><th>Amount</th><th>Payment</th><th>Description</th><th>Barber / work date</th><th>Recorded by</th><th>Receipt</th><th>Actions</th></tr></thead>
+                    <thead><tr><th>Date</th><th>Expense</th><th>Category</th><th>Amount</th></tr></thead>
                     <tbody>{expenses.data.expenses.map((expense) => (
-                      <tr key={expense.id}>
-                        <td data-label="Date incurred">{dateLabel(expense.expense_date)}</td>
-                        <td data-label="Title"><strong>{expense.title}</strong></td>
+                      <tr
+                        key={expense.id}
+                        className="expense-selectable-row"
+                        tabIndex={0}
+                        aria-label={`View details for ${expense.title}`}
+                        onClick={() => setSelectedExpense(expense)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault()
+                            setSelectedExpense(expense)
+                          }
+                        }}
+                      >
+                        <td data-label="Date">{dateLabel(expense.expense_date)}</td>
+                        <td data-label="Expense">
+                          <span className="expense-row-title">
+                            <strong>{expense.title}</strong>
+                            <span>{expense.expense_type === 'INVENTORY_PURCHASE' ? 'Inventory purchase' : expense.expense_type === 'SALARY' ? 'Salary payment' : 'Operating expense'}</span>
+                          </span>
+                        </td>
                         <td data-label="Category">{expense.category}</td>
-                        <td data-label="Type">{expense.expense_type === 'INVENTORY_PURCHASE' ? 'Inventory purchase' : expense.expense_type === 'SALARY' ? 'Salary payment' : 'Operating expense'}</td>
                         <td data-label="Amount">KSh {money(expense.amount)}</td>
-                        <td data-label="Payment">{expense.payment_method ? formatCategory(expense.payment_method) : '—'}</td>
-                        <td data-label="Description">{expense.description || '—'}</td>
-                        <td data-label="Barber / work date">{expense.expense_type === 'SALARY' ? `${expense.barber_name ?? '—'}${expense.work_date ? ` · ${dateLabel(expense.work_date)}` : ''}` : '—'}</td>
-                        <td data-label="Recorded by">{expense.recorded_by}</td>
-                        <td data-label="Receipt">{expense.receipt_original_name
-                          ? <a className="text-button" href={`/api/expenses/${expense.id}/receipt`}>Download receipt</a>
-                          : '—'}</td>
-                        <td data-label="Actions">{expense.entry_type === 'REVERSAL' || expense.reversal_id
-                          ? <span className="salary-reversed-label">{expense.entry_type === 'REVERSAL' ? 'Reversal' : 'Reversed'}</span>
-                          : <button className="text-button" type="button" onClick={() => editExpense(expense)}>Edit</button>}</td>
                       </tr>
                     ))}</tbody>
                   </table>
@@ -453,6 +509,64 @@ export function ExpensesPage({ role }: { role: UserRole }) {
                 </table>
               </div>}
       </section>
+
+      {selectedExpense && (
+        <Modal title="Expense details" onClose={() => setSelectedExpense(null)}>
+          <div className="sale-detail-card">
+            <section className="sale-detail-section">
+              <h3>Expense</h3>
+              <dl className="sale-detail-grid">
+                <div><dt>Title</dt><dd>{selectedExpense.title}</dd></div>
+                <div><dt>Category</dt><dd>{selectedExpense.category}</dd></div>
+                <div><dt>Type</dt><dd>{selectedExpense.expense_type === 'INVENTORY_PURCHASE' ? 'Inventory purchase' : selectedExpense.expense_type === 'SALARY' ? 'Salary payment' : 'Operating expense'}</dd></div>
+                <div><dt>Amount</dt><dd>KSh {money(selectedExpense.amount)}</dd></div>
+                <div><dt>Date incurred</dt><dd>{dateLabel(selectedExpense.expense_date)}</dd></div>
+                <div><dt>Payment method</dt><dd>{selectedExpense.payment_method ? formatCategory(selectedExpense.payment_method) : 'Not recorded'}</dd></div>
+                <div><dt>Recorded by</dt><dd>{selectedExpense.recorded_by}</dd></div>
+                <div><dt>Recorded at</dt><dd>{dateTimeLabel(selectedExpense.created_at)}</dd></div>
+                <div><dt>Expense ID</dt><dd>{selectedExpense.id}</dd></div>
+              </dl>
+            </section>
+            <section className="sale-detail-section">
+              <h3>Description</h3>
+              <p className="confirmation-copy">{selectedExpense.description || 'No description provided.'}</p>
+            </section>
+            {selectedExpense.expense_type === 'SALARY' && (
+              <section className="sale-detail-section">
+                <h3>Salary details</h3>
+                <dl className="sale-detail-grid">
+                  <div><dt>Employed barber</dt><dd>{selectedExpense.barber_name ?? '—'}</dd></div>
+                  <div><dt>Work date</dt><dd>{selectedExpense.work_date ? dateLabel(selectedExpense.work_date) : '—'}</dd></div>
+                  <div><dt>Entry type</dt><dd>{selectedExpense.entry_type ? formatCategory(selectedExpense.entry_type) : '—'}</dd></div>
+                  <div><dt>Salary payment ID</dt><dd>{selectedExpense.salary_payment_id ?? '—'}</dd></div>
+                  {selectedExpense.entry_type === 'REVERSAL' && <div><dt>Status</dt><dd>Reversal entry</dd></div>}
+                  {selectedExpense.reversal_id && <div><dt>Status</dt><dd>Reversed</dd></div>}
+                </dl>
+              </section>
+            )}
+            <section className="sale-detail-section">
+              <h3>Receipt attachment</h3>
+              {selectedExpense.receipt_original_name
+                ? <dl className="sale-detail-grid">
+                  <div><dt>File</dt><dd><a className="text-button" href={`/api/expenses/${selectedExpense.id}/receipt`}>{selectedExpense.receipt_original_name}</a></dd></div>
+                  <div><dt>Format</dt><dd>{selectedExpense.receipt_mime_type ?? '—'}</dd></div>
+                  <div><dt>File size</dt><dd>{selectedExpense.receipt_size ? `${(selectedExpense.receipt_size / 1024).toFixed(1)} KB` : '—'}</dd></div>
+                </dl>
+                : <p className="confirmation-copy">No receipt attached.</p>}
+            </section>
+            <div className="form-actions">
+              {selectedExpense.entry_type !== 'REVERSAL' && !selectedExpense.reversal_id && (
+                <button className="primary-button" type="button" onClick={() => {
+                  const expense = selectedExpense
+                  setSelectedExpense(null)
+                  editExpense(expense)
+                }}>Edit expense</button>
+              )}
+              <button className="secondary-button" type="button" onClick={() => setSelectedExpense(null)}>Close</button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {formMode === 'expense' && (
         <Modal title={editingExpense ? 'Edit expense' : 'Record business expense'} onClose={() => {

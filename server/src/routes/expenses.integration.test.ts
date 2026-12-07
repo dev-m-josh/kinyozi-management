@@ -325,6 +325,15 @@ describe.skipIf(!databaseTestsEnabled)("expenses and salary workflow (database)"
         expect(salarySummary.body.weekly[0].amount).toBe("215.25");
         expect(salarySummary.body.monthly[0].amount).toBe("215.25");
         expect(salarySummary.body.yearly[0].amount).toBe("215.25");
+        const sixMonthSummary = await request(app).get("/api/expenses/summary")
+            .query({ from: "2099-01-01", to: "2099-12-31" })
+            .set("Cookie", ownerCookie);
+        expect(sixMonthSummary.status).toBe(200);
+        expect(sixMonthSummary.body.sixMonths).toContainEqual({
+            period: "2099-01-01",
+            amount: "245.25",
+            expense_count: 3,
+        });
 
         const duplicateStandard = await request(app).post("/api/expenses/salary").set("Cookie", ownerCookie).send({
             barberId: barberProfileId,

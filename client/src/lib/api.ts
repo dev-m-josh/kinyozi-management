@@ -103,6 +103,7 @@ export type ExpenseSummary = {
   daily: Array<{ period: string; amount: string; expense_count: number }>
   weekly: Array<{ period: string; amount: string; expense_count: number }>
   monthly: Array<{ period: string; amount: string; expense_count: number }>
+  sixMonths: Array<{ period: string; amount: string; expense_count: number }>
   yearly: Array<{ period: string; amount: string; expense_count: number }>
   total: string
 }

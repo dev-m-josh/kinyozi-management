@@ -11,6 +11,7 @@ import { PosPage } from './pages/PosPage'
 import { SalesPage } from './pages/SalesPage'
 import { ReceiptPage } from './pages/ReceiptPage'
 import { ExpensesPage } from './pages/ExpensesPage'
+import { ReportsPage } from './pages/ReportsPage'
 import { api, type User, type UserRole } from './lib/api'
 import { Modal } from './components/Modal'
 import { Icon, type IconName } from './components/Icon'
@@ -95,6 +96,7 @@ const navigation: Record<UserRole, Array<{ to: string; label: string; icon: Icon
     { to: '/pos', label: 'Point of sale', icon: 'pos' },
     { to: '/sales', label: 'Sales', icon: 'sales' },
     { to: '/expenses', label: 'Expenses', icon: 'expenses' },
+    { to: '/reports', label: 'Reports & analytics', icon: 'reports' },
   ],
   BARBER: [
     { to: '/', label: 'Dashboard', icon: 'dashboard' },
@@ -103,6 +105,7 @@ const navigation: Record<UserRole, Array<{ to: string; label: string; icon: Icon
     { to: '/pos', label: 'Point of sale', icon: 'pos' },
     { to: '/sales', label: 'My sales', icon: 'sales' },
     { to: '/expenses', label: 'My salary', icon: 'expenses' },
+    { to: '/reports', label: 'My reports', icon: 'reports' },
   ],
 }
 
@@ -253,6 +256,7 @@ function AppRoutes() {
                   <Route path="/pos" element={<PosPage user={user} />} />
                   <Route path="/sales" element={<SalesPage role={user.role} />} />
                   <Route path="/expenses" element={<ExpensesPage role={user.role} />} />
+                  <Route path="/reports" element={<ReportsPage role={user.role} />} />
                   <Route path="/sales/:id/receipt" element={<ReceiptPage role={user.role} />} />
                   {user.role === 'OWNER' && <Route path="/barbers" element={<BarbersPage />} />}
                 </>}

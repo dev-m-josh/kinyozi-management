@@ -8,6 +8,7 @@ export type IconName =
   | 'pos'
   | 'sales'
   | 'expenses'
+  | 'reports'
   | 'profile'
   | 'login'
   | 'logout'
@@ -64,6 +65,10 @@ export function Icon({ name, ...props }: SVGProps<SVGSVGElement> & { name: IconN
       {name === 'expenses' && <>
         <path d="M4 5.5h16M6 5.5v13h12v-13M9 10h6M9 14h4" />
         <path d="m8 3.5 1-1m6 1 1-1" />
+      </>}
+      {name === 'reports' && <>
+        <path d="M4 19.5V12M10 19.5V5M16 19.5V9M22 19.5H2" />
+        <path d="m3.5 8.5 5-4 5 2 6-4" />
       </>}
       {name === 'profile' && <>
         <circle cx="12" cy="8" r="3.25" />

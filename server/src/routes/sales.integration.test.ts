@@ -168,6 +168,43 @@ describe.skipIf(!databaseTestsEnabled)("sales and payment workflow (database)", 
         expect(verified.status).toBe(200);
         expect(verified.body.payment.status).toBe("VERIFIED");
         expect(verified.body.payment.id).toBe(paymentId);
+
+        const saleDateForReport = await pool.query(
+            "SELECT (sold_at AT TIME ZONE 'Africa/Nairobi')::date::text AS date FROM sales WHERE id = $1",
+            [saleId],
+        );
+        const reportRange = { from: saleDateForReport.rows[0].date, to: saleDateForReport.rows[0].date };
+
+        const ownerReport = await request(app).get("/api/reports")
+            .query(reportRange)
+            .set("Cookie", ownerCookie);
+        expect(ownerReport.status).toBe(200);
+        expect(ownerReport.body.role).toBe("OWNER");
+        expect(Number(ownerReport.body.sales.metrics.gross_sales)).toBeGreaterThanOrEqual(375.75);
+        expect(Number(ownerReport.body.payments.mpesa_total)).toBeGreaterThanOrEqual(375.75);
+        expect(ownerReport.body.payments.mpesa_count).toBeGreaterThanOrEqual(1);
+
+        const ownerBarberReport = await request(app).get("/api/reports")
+            .query({ ...reportRange, barberProfileId })
+            .set("Cookie", ownerCookie);
+        expect(ownerBarberReport.status).toBe(200);
+        expect(ownerBarberReport.body.sales.metrics.personal_service_revenue).toBe("125.25");
+        expect(ownerBarberReport.body.sales.byService[0].revenue).toBe("125.25");
+
+        const barberReport = await request(app).get("/api/reports")
+            .query(reportRange)
+            .set("Cookie", barberCookie);
+        expect(barberReport.status).toBe(200);
+        expect(barberReport.body.role).toBe("BARBER");
+        expect(barberReport.body.sales.metrics.personal_service_revenue).toBe("125.25");
+        expect(barberReport.body.financial).toBeUndefined();
+        expect(barberReport.body.expenses).toBeUndefined();
+        expect(barberReport.body.payments).toBeUndefined();
+
+        const barberOwnerFilter = await request(app).get("/api/reports")
+            .query({ ...reportRange, barberProfileId })
+            .set("Cookie", barberCookie);
+        expect(barberOwnerFilter.status).toBe(403);
     });
 
     it("records cash as received and rejects identity spoofing by a barber", async () => {

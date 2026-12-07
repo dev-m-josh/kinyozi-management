@@ -14,4 +14,4 @@ Use the `expenses` rows and their `expense_type` for financial cost totals. A sa
 
 Expenses use one category per record, with no subcategories. The seeded categories are Salaries, Rent & Premises, Utilities, Barber Supplies, Equipment & Maintenance, Furniture & Improvements, Marketing & Advertising, Administration, Transport, and Other Expenses. Owners can add, rename, reorder, and deactivate categories. Salary-category management is protected because salary payments depend on it.
 
-The owner-only `GET /api/expenses/summary` endpoint accepts the same optional `from`, `to`, and `categoryId` filters as the expense list. It returns totals by category plus daily, Monday-based weekly, monthly, and yearly sums over the filtered expense rows.
+The owner-only `GET /api/expenses/summary` endpoint accepts the same optional `from`, `to`, and `categoryId` filters as the expense list. It returns totals by category plus daily, Monday-based weekly, monthly, calendar half-year (January–June and July–December), and yearly sums over the filtered expense rows.

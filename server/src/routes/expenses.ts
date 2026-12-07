@@ -358,6 +358,17 @@ expensesRouter.get("/summary", authorize("OWNER"), async (req, res) => {
              FROM expenses AS expense ${where}
              GROUP BY date_trunc('month', expense.expense_date::timestamp)
              UNION ALL
+             SELECT 'sixMonths', (
+                        date_trunc('year', expense.expense_date::timestamp)
+                        + CASE WHEN EXTRACT(MONTH FROM expense.expense_date) > 6
+                            THEN INTERVAL '6 months' ELSE INTERVAL '0 months' END
+                    )::date::text,
+                    SUM(expense.amount)::text, COUNT(*)::int
+             FROM expenses AS expense ${where}
+             GROUP BY date_trunc('year', expense.expense_date::timestamp)
+                    + CASE WHEN EXTRACT(MONTH FROM expense.expense_date) > 6
+                        THEN INTERVAL '6 months' ELSE INTERVAL '0 months' END
+             UNION ALL
              SELECT 'yearly', date_trunc('year', expense.expense_date::timestamp)::date::text,
                     SUM(expense.amount)::text, COUNT(*)::int
              FROM expenses AS expense ${where}
@@ -380,6 +391,7 @@ expensesRouter.get("/summary", authorize("OWNER"), async (req, res) => {
         daily: groupedPeriods("daily"),
         weekly: groupedPeriods("weekly"),
         monthly: groupedPeriods("monthly"),
+        sixMonths: groupedPeriods("sixMonths"),
         yearly: groupedPeriods("yearly"),
     });
 });
