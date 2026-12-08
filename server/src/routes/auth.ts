@@ -399,15 +399,15 @@ authRouter.post("/activate-account", activationLimiter, async (req, res) => {
 
         await client.query(
             `INSERT INTO audit_logs (
-                actor_user_id,
-                action,
-                entity_type,
-                entity_id,
-                details,
-                ip_address
-            )
-            VALUES ($1, 'ACTIVATE_BARBER_ACCOUNT', 'USER', $1, '{}'::jsonb, $2)`,
-            [userId, req.ip ?? null],
+        actor_user_id,
+        action,
+        entity_type,
+        entity_id,
+        details,
+        ip_address
+    )
+    VALUES ($1, 'ACTIVATE_BARBER_ACCOUNT', 'USER', $2, '{}'::jsonb, $3)`,
+            [userId, userId, req.ip ?? null],
         );
 
         await client.query("COMMIT");

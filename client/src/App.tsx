@@ -28,6 +28,18 @@ const loginSchema = z.object({
 })
 type LoginValues = z.infer<typeof loginSchema>
 
+const activationSchema = z
+    .object({
+        password: z.string().min(8, "Password must be at least 8 characters").max(128),
+        confirmPassword: z.string().min(8, "Confirm your password").max(128),
+    })
+    .refine((values) => values.password === values.confirmPassword, {
+        message: "Passwords must match",
+        path: ["confirmPassword"],
+    });
+
+type ActivationValues = z.infer<typeof activationSchema>;
+
 const ownerProfileSchema = z.object({
   fullName: z.string().trim().min(2, 'Enter at least 2 characters').max(120),
   phone: z.string().trim().max(16).or(z.literal('')).optional(),
@@ -198,6 +210,99 @@ function ResetPasswordPage() {
     {reset.error && <div className="error-banner" role="alert">{reset.error.message}</div>}
     <button className="primary-button login-submit" disabled={!token || reset.isPending}>{reset.isPending ? 'Updating…' : 'Reset password'}</button>
   </form></main>
+}
+
+
+function ActivateAccountPage() {
+  const [params] = useSearchParams();
+  const token = params.get("token") ?? "";
+
+  const form = useForm<ActivationValues>({
+    resolver: zodResolver(activationSchema),
+    defaultValues: {
+      password: "",
+      confirmPassword: "",
+    },
+  });
+
+  const activate = useMutation({
+    mutationFn: (values: ActivationValues) =>
+      api<{ message: string; }>("/auth/activate-account", {
+        method: "POST",
+        body: JSON.stringify({
+          token,
+          ...values,
+        }),
+      }),
+  });
+
+  if (activate.isSuccess) {
+    return (
+      <main className="login-page">
+        <section className="login-card auth-status-card">
+          <div className="login-brand-mark">KP</div>
+          <p className="eyebrow">Account activation</p>
+          <h1>Account activated!</h1>
+          <p className="login-description">
+            Your KinyoziPro barber account is ready. You can now sign in using your email address or phone
+            number and your new password.
+          </p>
+          <div className="login-links">
+            <Link to="/login">Sign in to KinyoziPro</Link>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="login-page">
+      <form className="login-card" onSubmit={form.handleSubmit((values) => activate.mutate(values))}>
+        <div className="login-brand-mark">KP</div>
+        <p className="eyebrow">Welcome to KinyoziPro</p>
+        <h1>Activate your account</h1>
+
+        <p className="login-description">Create your personal password to activate your barber account.</p>
+
+        {!token && (
+          <div className="error-banner" role="alert">
+            This activation link is missing its token. Please contact your business owner for a new
+            invitation.
+          </div>
+        )}
+
+        <label>
+          New password
+          <PasswordInput {...form.register("password")} autoComplete="new-password" />
+        </label>
+        {form.formState.errors.password && (
+          <small className="field-error">{form.formState.errors.password.message}</small>
+        )}
+
+        <label>
+          Confirm password
+          <PasswordInput {...form.register("confirmPassword")} autoComplete="new-password" />
+        </label>
+        {form.formState.errors.confirmPassword && (
+          <small className="field-error">{form.formState.errors.confirmPassword.message}</small>
+        )}
+
+        {activate.error && (
+          <div className="error-banner" role="alert">
+            {activate.error.message}
+          </div>
+        )}
+
+        <button className="primary-button login-submit" type="submit" disabled={!token || activate.isPending}>
+          {activate.isPending ? "Activating account…" : "Activate account"}
+        </button>
+
+        <div className="login-links">
+          <Link to="/login">Back to login</Link>
+        </div>
+      </form>
+    </main>
+  );
 }
 
 const navigation: Record<UserRole, Array<{ to: string; label: string; icon: IconName }>> = {
@@ -446,6 +551,7 @@ function AppRoutes() {
                               {!user && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
                               {!user && <Route path="/reset-password" element={<ResetPasswordPage />} />}
                               <Route path="/verify-email" element={<VerifyEmailPage />} />
+                              <Route path="/activate-account" element={<ActivateAccountPage />} />
                               {user && (
                                   <>
                                       <Route path="/" element={<Dashboard user={user} />} />
