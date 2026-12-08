@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { authorize, type AuthenticatedUser, type UserRole } from "./auth.js";
 import { normalizeKenyanPhone } from "../utils/kenyanPhone.js";
+import { normalizeEmail } from "../utils/email.js";
 
 function roleTestApp(role: UserRole) {
     const app = express();
@@ -11,6 +12,8 @@ function roleTestApp(role: UserRole) {
             id: "00000000-0000-4000-8000-000000000001",
             fullName: "Test User",
             phone: "254712345678",
+            email: null,
+            emailVerified: false,
             role,
             barberProfileId: role === "BARBER" ? "00000000-0000-4000-8000-000000000002" : null,
         } satisfies AuthenticatedUser;
@@ -29,6 +32,17 @@ describe("role authorization", () => {
     it("blocks barbers from owner-only authorization", async () => {
         const response = await request(roleTestApp("BARBER")).get("/owner-only");
         expect(response.status).toBe(403);
+    });
+});
+
+describe("email normalization", () => {
+    it("normalizes valid email addresses", () => {
+        expect(normalizeEmail("  User@Example.COM  ")).toBe("user@example.com");
+    });
+
+    it("rejects invalid email addresses", () => {
+        expect(normalizeEmail("not-an-email")).toBeNull();
+        expect(normalizeEmail("user@localhost")).toBeNull();
     });
 });
 

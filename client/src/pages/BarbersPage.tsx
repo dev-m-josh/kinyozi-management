@@ -9,11 +9,17 @@ import { api, type Barber } from '../lib/api'
 
 const createSchema = z.object({
   fullName: z.string().trim().min(2).max(120),
-  phone: z.string().trim().min(9).max(16),
-  password: z.string().min(12, 'Use at least 12 characters').max(128),
+  phone: z.string().trim().min(9, 'Enter a Kenyan phone number').max(16),
+  email: z.string().trim().email('Enter a valid email address').max(254),
+  password: z.string().min(8, 'Use at least 8 characters').max(128),
   notes: z.string().trim().max(2000),
 })
-const editSchema = createSchema.omit({ password: true })
+const editSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+  phone: z.string().trim().max(16).or(z.literal('')).optional(),
+  email: z.string().trim().email('Enter a valid email address').max(254).or(z.literal('')).optional(),
+  notes: z.string().trim().max(2000),
+})
 type CreateBarber = z.infer<typeof createSchema>
 type EditBarber = z.infer<typeof editSchema>
 
@@ -27,7 +33,7 @@ export function BarbersPage() {
   })
   const createForm = useForm<CreateBarber>({
     resolver: zodResolver(createSchema),
-    defaultValues: { fullName: '', phone: '', password: '', notes: '' },
+    defaultValues: { fullName: '', phone: '', email: '', password: '', notes: '' },
   })
   const editForm = useForm<EditBarber>({
     resolver: zodResolver(editSchema),
@@ -67,7 +73,8 @@ export function BarbersPage() {
   const openEdit = (barber: Barber) => {
     editForm.reset({
       fullName: barber.full_name,
-      phone: barber.phone,
+      phone: barber.phone ?? '',
+      email: barber.email ?? '',
       notes: barber.notes ?? '',
     })
     updateBarber.reset()
@@ -121,6 +128,8 @@ export function BarbersPage() {
             <label>Full name<input {...createForm.register('fullName')} autoComplete="name" /></label>
             {createForm.formState.errors.fullName && <small className="field-error">{createForm.formState.errors.fullName.message}</small>}
             <label>Kenyan phone number<input type="tel" placeholder="0712 345 678" {...createForm.register('phone')} autoComplete="tel" /></label>
+            <label>Email address<input type="email" placeholder="barber@example.com" {...createForm.register('email')} autoComplete="email" /></label>
+            {createForm.formState.errors.email && <small className="field-error">{createForm.formState.errors.email.message}</small>}
             {createForm.formState.errors.phone && <small className="field-error">{createForm.formState.errors.phone.message}</small>}
             <label>Temporary password<PasswordInput {...createForm.register('password')} autoComplete="new-password" /></label>
             {createForm.formState.errors.password && <small className="field-error">{createForm.formState.errors.password.message}</small>}
@@ -140,6 +149,8 @@ export function BarbersPage() {
             <label>Full name<input {...editForm.register('fullName')} /></label>
             {editForm.formState.errors.fullName && <small className="field-error">{editForm.formState.errors.fullName.message}</small>}
             <label>Kenyan phone number<input type="tel" {...editForm.register('phone')} /></label>
+            <label>Email address<input type="email" {...editForm.register('email')} autoComplete="email" /></label>
+            {editForm.formState.errors.email && <small className="field-error">{editForm.formState.errors.email.message}</small>}
             {editForm.formState.errors.phone && <small className="field-error">{editForm.formState.errors.phone.message}</small>}
             <label>Notes <span className="optional">(optional)</span><textarea {...editForm.register('notes')} rows={3} /></label>
             {updateBarber.error && <div className="error-banner" role="alert">{updateBarber.error.message}</div>}

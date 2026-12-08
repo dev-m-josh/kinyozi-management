@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { Component, useMemo, useState, type ErrorInfo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Bar,
@@ -19,6 +19,7 @@ import {
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { api, type UserRole } from '../lib/api'
+import { formatReportDate, formatReportPeriod, formatReportTimestamp } from '../lib/report-date'
 
 type ReportTab = 'overview' | 'sales' | 'barbers' | 'expenses' | 'payments' | 'customers' | 'inventory' | 'salary'
 type DatePreset = 'today' | 'yesterday' | 'this-week' | 'last-week' | 'this-month' | 'last-month' | 'this-year' | 'custom'
@@ -82,16 +83,9 @@ const shiftDate = (date: string, days: number) => {
 }
 const money = (value: string | number | null | undefined) =>
   Number(value ?? 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-const formatDate = (value: string) => new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Africa/Nairobi',
-  dateStyle: 'short',
-}).format(new Date(`${value.slice(0, 10)}T12:00:00+03:00`))
-const formatTimestamp = (value: string) => new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'Africa/Nairobi',
-  dateStyle: 'short',
-  timeStyle: 'short',
-}).format(new Date(value))
-const formatPeriod = (value: string) => formatDate(value)
+const formatDate = (value: unknown) => formatReportDate(value)
+const formatTimestamp = (value: unknown) => formatReportTimestamp(value)
+const formatPeriod = (value: unknown) => formatReportPeriod(value)
 const currencyTick = (value: number) => `KSh ${Intl.NumberFormat('en-KE', { notation: 'compact' }).format(value)}`
 const chartColors = ['#2d6142', '#b2864e', '#6087a7', '#8a6d9e', '#4b9185', '#bd6b47', '#718755', '#6f7c8f', '#ca9f43', '#a65454']
 
@@ -145,15 +139,24 @@ function ReportTable({ columns, rows, emptyMessage = 'No records for this date r
 
 function ChartTooltip({ active, payload, label }: {
   active?: boolean
-  payload?: Array<{ name?: string; value?: string | number; color?: string }>
-  label?: string
+  payload?: Array<{ name?: string; value?: unknown; color?: string }>
+  label?: unknown
 }) {
   if (!active || !payload?.length) return null
+  const validLabel = label === null || label === undefined || label === '' ? null : String(label)
+  const validPayload = payload.filter((item) => item.value !== null && item.value !== undefined && item.value !== '')
   return <div className="report-tooltip">
-    {label && <strong>{formatPeriod(label)}</strong>}
-    {payload.map((item, index) => <span key={`${item.name}-${index}`} style={{ color: item.color }}>
-      {item.name}: KSh {money(item.value)}
-    </span>)}
+    {validLabel && <strong>{formatPeriod(validLabel)}</strong>}
+    {validPayload.map((item, index) => {
+      const numericValue = typeof item.value === 'number'
+        ? item.value
+        : typeof item.value === 'string' && item.value.trim() !== '' && Number.isFinite(Number(item.value))
+          ? Number(item.value)
+          : null
+      return <span key={`${item.name ?? 'Value'}-${index}`} style={{ color: item.color }}>
+        {item.name ?? 'Value'}: {numericValue === null ? 'Value unavailable' : `KSh ${money(numericValue)}`}
+      </span>
+    })}
   </div>
 }
 
@@ -222,7 +225,32 @@ function rowsForTab(data: ReportResponse, tab: ReportTab): { columns: string[]; 
   }
 }
 
-export function ReportsPage({ role }: { role: UserRole }) {
+class ReportsErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false }
+
+  static getDerivedStateFromError() {
+    return { hasError: true }
+  }
+
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    console.error('Reports page rendering failed:', error)
+  }
+
+  retry = () => this.setState({ hasError: false })
+
+  render() {
+    if (this.state.hasError) {
+      return <div className="panel report-error-state" role="alert">
+        <h2>Reports could not be displayed</h2>
+        <p>One of the report values or charts could not be rendered. Your filters have been kept.</p>
+        <button type="button" className="primary-button" onClick={this.retry}>Retry reports</button>
+      </div>
+    }
+    return this.props.children
+  }
+}
+
+function ReportsPageContent({ role }: { role: UserRole }) {
   const [preset, setPreset] = useState<DatePreset>('this-month')
   const initialRange = dateRangeForPreset('this-month')
   const [from, setFrom] = useState(initialRange.from)
@@ -522,7 +550,14 @@ export function ReportsPage({ role }: { role: UserRole }) {
                       ].filter((item) => item.value > 0)} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={4} label>
                         <Cell fill="#2d6142" /><Cell fill="#b2864e" />
                       </Pie>
-                      <Tooltip formatter={(value) => `KSh ${money(Number(value))}`} />
+                      <Tooltip formatter={(value) => {
+                        const numericValue = typeof value === 'number'
+                          ? value
+                          : typeof value === 'string' && Number.isFinite(Number(value))
+                            ? Number(value)
+                            : null
+                        return numericValue === null ? 'Value unavailable' : `KSh ${money(numericValue)}`
+                      }} />
                       <Legend />
                     </PieChart>
                   </ResponsiveContainer>
@@ -562,7 +597,7 @@ export function ReportsPage({ role }: { role: UserRole }) {
                     <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
                     <XAxis dataKey="movement_type" tick={{ fontSize: 10 }} />
                     <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip />
+                    <Tooltip content={<ChartTooltip />} />
                     <Bar name="Quantity" dataKey="quantity" fill="#6087a7" radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
@@ -678,4 +713,10 @@ export function ReportsPage({ role }: { role: UserRole }) {
       </p>
     </div>
   )
+}
+
+export function ReportsPage({ role }: { role: UserRole }) {
+  return <ReportsErrorBoundary>
+    <ReportsPageContent role={role} />
+  </ReportsErrorBoundary>
 }

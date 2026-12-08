@@ -7,7 +7,9 @@ export type UserRole = "OWNER" | "BARBER";
 export interface AuthenticatedUser {
     id: string;
     fullName: string;
-    phone: string;
+    phone: string | null;
+    email: string | null;
+    emailVerified: boolean;
     role: UserRole;
     barberProfileId: string | null;
 }
@@ -31,7 +33,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     }
 
     const result = await pool.query(
-        `SELECT u.id, u.full_name, u.phone, u.role,
+        `SELECT u.id, u.full_name, u.phone, u.email, u.email_verified, u.role,
                 bp.id AS barber_profile_id
          FROM user_sessions AS session
          JOIN users AS u ON u.id = session.user_id
@@ -55,6 +57,8 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
         id: row.id,
         fullName: row.full_name,
         phone: row.phone,
+        email: row.email,
+        emailVerified: row.email_verified,
         role: row.role,
         barberProfileId: row.barber_profile_id,
     };
