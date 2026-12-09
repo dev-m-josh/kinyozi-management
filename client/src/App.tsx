@@ -306,26 +306,25 @@ function ActivateAccountPage() {
 }
 
 const navigation: Record<UserRole, Array<{ to: string; label: string; icon: IconName }>> = {
-  OWNER: [
-    { to: '/', label: 'Dashboard', icon: 'dashboard' },
-    { to: '/customers', label: 'Customers', icon: 'customers' },
-    { to: '/barbers', label: 'Barbers', icon: 'barbers' },
-    { to: '/services', label: 'Services & pricing', icon: 'services' },
-    { to: '/pos', label: 'Point of sale', icon: 'pos' },
-    { to: '/sales', label: 'Sales', icon: 'sales' },
-    { to: '/expenses', label: 'Expenses', icon: 'expenses' },
-    { to: '/reports', label: 'Reports & analytics', icon: 'reports' },
-  ],
-  BARBER: [
-    { to: '/', label: 'Dashboard', icon: 'dashboard' },
-    { to: '/customers', label: 'Customers', icon: 'customers' },
-    { to: '/services', label: 'Services', icon: 'services' },
-    { to: '/pos', label: 'Point of sale', icon: 'pos' },
-    { to: '/sales', label: 'My sales', icon: 'sales' },
-    { to: '/expenses', label: 'My salary', icon: 'expenses' },
-    { to: '/reports', label: 'My reports', icon: 'reports' },
-  ],
-}
+    OWNER: [
+        { to: "/", label: "Dashboard", icon: "dashboard" },
+        { to: "/customers", label: "Customers", icon: "customers" },
+        { to: "/barbers", label: "Barbers", icon: "barbers" },
+        { to: "/services", label: "Services & pricing", icon: "services" },
+        { to: "/pos", label: "Point of sale", icon: "pos" },
+        { to: "/sales", label: "Sales", icon: "sales" },
+        { to: "/expenses", label: "Expenses", icon: "expenses" },
+        { to: "/reports", label: "Reports & analytics", icon: "reports" },
+    ],
+    BARBER: [
+        { to: "/", label: "Dashboard", icon: "dashboard" },
+        { to: "/services", label: "Services", icon: "services" },
+        { to: "/pos", label: "Point of sale", icon: "pos" },
+        { to: "/sales", label: "My sales", icon: "sales" },
+        { to: "/expenses", label: "My salary", icon: "expenses" },
+        { to: "/reports", label: "My reports", icon: "reports" },
+    ],
+};
 
 function Dashboard({ user }: { user: User }) {
   const parts = new Intl.DateTimeFormat('en-CA', {

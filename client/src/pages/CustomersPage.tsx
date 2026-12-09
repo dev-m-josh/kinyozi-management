@@ -52,8 +52,8 @@ function CustomerFields({
                         const input = event.currentTarget;
                         const formatted = input.value
                             .toLowerCase()
-                            .replace(/(^|[\s'-])(\p{L})/gu, (_, separator, letter) => separator + letter.toUpperCase());
-
+                            .replace(/(^|[\s'-])(\p{L})/gu, (_, separator, letter) => separator + letter.toUpperCase())
+                            .replace(/\.+\s*$/, "");
                         input.value = formatted;
                         fullNameRegistration.onChange(event);
                     }}

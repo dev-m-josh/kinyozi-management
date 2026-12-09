@@ -16,9 +16,9 @@ export function PosPage({ user }: { user: User }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const customers = useQuery({
-    queryKey: ['customers', user.role, ''],
-    queryFn: () => api<{ customers: Customer[] }>('/customers'),
-  })
+      queryKey: ["customers", "pos", user.role, ""],
+      queryFn: () => api<{ customers: Customer[] }>("/customers/pos"),
+  });
   const services = useQuery({
     queryKey: ['services', user.role],
     queryFn: () => api<{ services: Service[] }>('/services'),
@@ -105,7 +105,7 @@ export function PosPage({ user }: { user: User }) {
                     <select required value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
                       <option value="">Choose a customer</option>
                       {customers.data?.customers.map((customer) => (
-                        <option key={customer.id} value={customer.id}>{customer.full_name} · {customer.phone}</option>
+                        <option key={customer.id} value={customer.id}>{customer.full_name} {customer.phone}</option>
                       ))}
                     </select>
                   </label>

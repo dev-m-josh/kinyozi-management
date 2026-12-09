@@ -20,38 +20,69 @@ function isUniqueViolation(error: unknown) {
 
 customersRouter.get("/", async (req, res) => {
     const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 100) : "";
+
     const searchValue = `%${search}%`;
-    const result = req.authUser!.role === "OWNER"
-        ? await pool.query(
-            `SELECT id, full_name, phone, email, notes, created_at, updated_at
+
+    const result =
+        req.authUser!.role === "OWNER"
+            ? await pool.query(
+                  `SELECT id, full_name, phone, email, notes, created_at, updated_at
              FROM customers
              WHERE $1 = '' OR full_name ILIKE $2 OR phone ILIKE $2
              ORDER BY full_name
              LIMIT 200`,
-            [search, searchValue],
-        )
-        : await pool.query(
-            `SELECT DISTINCT c.id, c.full_name, c.phone,
-                    NULL::text AS email, NULL::text AS notes, c.created_at, c.updated_at
+                  [search, searchValue],
+              )
+            : await pool.query(
+                  `SELECT DISTINCT c.id, c.full_name, c.phone,
+                    NULL::text AS email,
+                    NULL::text AS notes,
+                    c.created_at,
+                    c.updated_at
              FROM customers AS c
              WHERE (
                  EXISTS (
                      SELECT 1 FROM sale_items AS item
-                     WHERE item.performed_by = $1 AND item.sale_id IN (
-                         SELECT sale.id FROM sales AS sale
-                         WHERE sale.customer_id = c.id AND sale.status = 'COMPLETED'
-                     )
+                     WHERE item.performed_by = $1
+                       AND item.sale_id IN (
+                           SELECT sale.id FROM sales AS sale
+                           WHERE sale.customer_id = c.id
+                             AND sale.status = 'COMPLETED'
+                       )
                  )
                  OR EXISTS (
                      SELECT 1 FROM appointments AS appointment
-                     WHERE appointment.customer_id = c.id AND appointment.barber_id = $2
+                     WHERE appointment.customer_id = c.id
+                       AND appointment.barber_id = $2
                  )
              )
              AND ($3 = '' OR c.full_name ILIKE $4 OR c.phone ILIKE $4)
              ORDER BY c.full_name
              LIMIT 200`,
-            [req.authUser!.id, req.authUser!.barberProfileId, search, searchValue],
-        );
+                  [req.authUser!.id, req.authUser!.barberProfileId, search, searchValue],
+              );
+
+    res.json({ customers: result.rows });
+});
+
+customersRouter.get("/pos", async (req, res) => {
+    const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 100) : "";
+
+    const searchValue = `%${search}%`;
+
+    const result = await pool.query(
+        `SELECT id, full_name, phone,
+                NULL::text AS email,
+                NULL::text AS notes,
+                created_at,
+                updated_at
+         FROM customers
+         WHERE $1 = '' OR full_name ILIKE $2 OR phone ILIKE $2
+         ORDER BY full_name
+         LIMIT 200`,
+        [search, searchValue],
+    );
+
     res.json({ customers: result.rows });
 });
 
