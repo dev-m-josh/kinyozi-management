@@ -469,6 +469,68 @@ select:focus { border-color:#b9915d;outline:none;box-shadow:0 0 0 3px rgba(185,1
   }
 }
 
+/* Barber action buttons */
+.barber-action-button {
+  min-height: 34px;
+  padding: 7px 13px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.barber-action-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.barber-action-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.edit-action {
+  color: #315b45;
+  background: #edf4ef;
+  border-color: #dce9df;
+}
+
+.edit-action:hover:not(:disabled) {
+  background: #e0ece3;
+}
+
+.invitation-action {
+  color: #805d19;
+  background: #fbf4e5;
+  border-color: #f0e4c7;
+}
+
+.invitation-action:hover:not(:disabled) {
+  background: #f5ebd5;
+}
+
+.deactivate-action {
+  color: #a43f3f;
+  background: #fbebeb;
+  border-color: #f2dada;
+}
+
+.deactivate-action:hover:not(:disabled) {
+  background: #f5dddd;
+}
+
+.activate-action {
+  color: #fff;
+  background: #315b45;
+  border-color: #315b45;
+}
+
+.activate-action:hover:not(:disabled) {
+  background: #254936;
+}
+
 @media (max-width: 900px) {
   .workspace-layout { grid-template-columns:190px minmax(0,1fr); }
   .workspace-sidebar { padding:22px 10px; }
@@ -580,6 +642,94 @@ select:focus { border-color:#b9915d;outline:none;box-shadow:0 0 0 3px rgba(185,1
   input,select,textarea,.panel,.table-wrap,.modal-card { max-width:100%; }
   .expense-category-bar-row { grid-template-rows:auto 120px auto;gap:6px; }
   .expense-category-bar-label { min-height:55px; }
+    /* Employed barbers: mobile card layout */
+    .barbers-table,
+    .barbers-table tbody {
+      display: block;
+      width: 100%;
+    }
+
+    .barbers-table thead {
+      display: none;
+    }
+
+    .barbers-table tbody {
+      display: grid;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .barbers-table tbody tr {
+      display: grid;
+      gap: 0;
+      overflow: hidden;
+      border: 1px solid #e7eae4;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 3px 12px rgba(32, 49, 39, .04);
+    }
+
+    .barbers-table tbody tr:hover {
+      background: #fff;
+    }
+
+    .barbers-table tbody td {
+      display: grid;
+      grid-template-columns: minmax(88px, 34%) minmax(0, 1fr);
+      align-items: start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f2ee;
+      white-space: normal;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    .barbers-table tbody td::before {
+      content: attr(data-label);
+      color: #89948c;
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      font-size: 9px;
+      font-weight: 850;
+    }
+
+    .barbers-table tbody td:last-child {
+      border-bottom: 0;
+    }
+
+    /* Barber action button layout */
+    .barbers-table .table-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Resend invitation occupies the first full row */
+    .barbers-table .table-actions .invitation-action {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+
+    /* Edit appears at the bottom left */
+    .barbers-table .table-actions .edit-action {
+      grid-column: 1;
+      grid-row: 2;
+    }
+
+    /* Deactivate appears at the bottom right */
+    .barbers-table .table-actions .deactivate-action {
+      grid-column: 2;
+      grid-row: 2;
+    }
+
+    /* Buttons fill their available space */
+    .barbers-table .table-actions .barber-action-button {
+      width: 100%;
+      justify-content: center;
+    }
   .sales-table,.sales-table tbody { display:block;width:100%; }
   .sales-table thead { display:none; }
   .sales-table tbody { display:grid;gap:12px;padding:12px; }

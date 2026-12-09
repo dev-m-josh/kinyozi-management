@@ -20,16 +20,17 @@ export type Customer = {
 }
 
 export type Barber = {
-  id: string
-  user_id: string
-  full_name: string
-  phone: string | null
-  email: string | null
-  email_verified: boolean
-  status: 'ACTIVE' | 'INACTIVE'
-  joined_at: string
-  notes: string | null
-}
+    id: string;
+    user_id: string;
+    full_name: string;
+    phone: string | null;
+    email: string | null;
+    email_verified: boolean;
+    password_setup_required: boolean;
+    status: "ACTIVE" | "INACTIVE";
+    joined_at: string;
+    notes: string | null;
+};
 
 export type Service = {
   id: string

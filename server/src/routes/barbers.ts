@@ -29,20 +29,21 @@ const updateBarberSchema = z.object({
 }).refine((value) => Object.keys(value).length > 0, "Provide at least one field to update");
 
 barbersRouter.get("/", async (req, res) => {
-    const result = req.authUser!.role === "OWNER"
-        ? await pool.query(
-            `SELECT bp.id, u.id AS user_id, u.full_name, u.phone, u.email, u.email_verified, u.status, bp.joined_at, bp.notes
+    const result =
+        req.authUser!.role === "OWNER"
+            ? await pool.query(
+                  `SELECT bp.id, u.id AS user_id, u.full_name, u.phone, u.email, u.email_verified, u.password_setup_required, u.status, bp.joined_at, bp.notes
              FROM barber_profiles AS bp
              JOIN users AS u ON u.id = bp.user_id
              ORDER BY u.full_name`,
-        )
-        : await pool.query(
-            `SELECT bp.id, u.id AS user_id, u.full_name, u.phone, u.email, u.email_verified, u.status, bp.joined_at, bp.notes
+              )
+            : await pool.query(
+                  `SELECT bp.id, u.id AS user_id, u.full_name, u.phone, u.email, u.email_verified, u.password_setup_required, u.status, bp.joined_at, bp.notes
              FROM barber_profiles AS bp
              JOIN users AS u ON u.id = bp.user_id
              WHERE bp.user_id = $1`,
-            [req.authUser!.id],
-        );
+                  [req.authUser!.id],
+              );
     res.json({ barbers: result.rows });
 });
 
@@ -158,6 +159,120 @@ barbersRouter.post("/", authorize("OWNER"), async (req, res) => {
             return;
         }
 
+        throw error;
+    } finally {
+        client.release();
+    }
+});
+
+
+barbersRouter.post("/:id/resend-activation", authorize("OWNER"), async (req, res) => {
+    const barberId = req.params.id;
+
+    if (!z.string().uuid().safeParse(barberId).success) {
+        res.status(400).json({ error: "Invalid barber ID" });
+        return;
+    }
+
+    const client = await pool.connect();
+
+    try {
+        await client.query("BEGIN");
+
+        const result = await client.query(
+            `SELECT
+                bp.id,
+                u.id AS user_id,
+                u.full_name,
+                u.email,
+                u.email_verified,
+                u.password_setup_required,
+                u.status
+             FROM barber_profiles AS bp
+             INNER JOIN users AS u ON u.id = bp.user_id
+             WHERE bp.id = $1
+               AND u.role = 'BARBER'
+             FOR UPDATE OF bp, u`,
+            [barberId],
+        );
+
+        if (!result.rowCount) {
+            await client.query("ROLLBACK");
+            res.status(404).json({ error: "Barber not found" });
+            return;
+        }
+
+        const barber = result.rows[0];
+
+        if (!barber.password_setup_required || barber.email_verified || barber.status !== "ACTIVE") {
+            await client.query("ROLLBACK");
+            res.status(409).json({
+                error: "This barber is not eligible for account activation",
+            });
+            return;
+        }
+
+        if (!barber.email) {
+            await client.query("ROLLBACK");
+            res.status(400).json({
+                error: "This barber does not have an email address",
+            });
+            return;
+        }
+
+        // Invalidate all previous unused activation links.
+        await client.query(
+            `UPDATE barber_activation_tokens
+             SET used_at = NOW()
+             WHERE user_id = $1
+               AND used_at IS NULL`,
+            [barber.user_id],
+        );
+
+        // Generate a fresh secure activation token.
+        const activationToken = randomBytes(32).toString("base64url");
+        const tokenHash = createHash("sha256").update(activationToken).digest("hex");
+
+        await client.query(
+            `INSERT INTO barber_activation_tokens (
+                user_id,
+                token_hash,
+                expires_at
+             )
+             VALUES ($1, $2, NOW() + INTERVAL '24 hours')`,
+            [barber.user_id, tokenHash],
+        );
+
+        // Record the resend action.
+        await client.query(
+            `INSERT INTO audit_logs (
+                actor_user_id,
+                action,
+                entity_type,
+                entity_id,
+                details,
+                ip_address
+             )
+             VALUES ($1, 'RESEND_BARBER_ACTIVATION', 'BARBER', $2, $3::jsonb, $4)`,
+            [req.authUser!.id, barber.id, JSON.stringify({ userId: barber.user_id }), req.ip ?? null],
+        );
+
+        await client.query("COMMIT");
+
+        const emailSent = await sendBarberActivationEmail(barber.email, barber.full_name, activationToken);
+
+        if (!emailSent) {
+            res.status(502).json({
+                error: "The activation email could not be sent. Please try resending it.",
+            });
+            return;
+        }
+
+        res.json({
+            message: "A new activation email has been sent successfully.",
+        });
+    } catch (error) {
+        await client.query("ROLLBACK");
         throw error;
     } finally {
         client.release();

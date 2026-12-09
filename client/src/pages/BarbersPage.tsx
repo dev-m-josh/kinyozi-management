@@ -59,7 +59,8 @@ export function BarbersPage() {
       await refresh()
       setEditing(null)
     },
-  })
+  });
+
   const changeStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) => api(`/barbers/${id}`, {
       method: 'PATCH',
@@ -67,6 +68,14 @@ export function BarbersPage() {
     }),
     onSuccess: refresh,
   })
+
+    const resendActivation = useMutation({
+        mutationFn: (id: string) =>
+            api<{ message: string }>(`/barbers/${id}/resend-activation`, {
+                method: "POST",
+            }),
+        onSuccess: refresh,
+    });
 
   const openEdit = (barber: Barber) => {
     editForm.reset({
@@ -118,7 +127,7 @@ export function BarbersPage() {
                   <div className="empty-state">No barber accounts found.</div>
               ) : (
                   <div className="table-wrap">
-                      <table>
+                      <table className="barbers-table">
                           <thead>
                               <tr>
                                   <th>Name</th>
@@ -132,21 +141,42 @@ export function BarbersPage() {
                           <tbody>
                               {barbersQuery.data.barbers.map((barber) => (
                                   <tr key={barber.id}>
-                                      <td>{barber.full_name}</td>
-                                      <td>{barber.phone}</td>
-                                      <td>{formatDate(barber.joined_at)}</td>
-                                      <td>
+                                      <td data-label="Name">{barber.full_name}</td>
+
+                                      <td data-label="Phone">{barber.phone}</td>
+
+                                      <td data-label="Joined">{formatDate(barber.joined_at)}</td>
+
+                                      <td data-label="Status">
                                           <span className={`status-pill ${barber.status.toLowerCase()}`}>
                                               {barber.status}
                                           </span>
                                       </td>
-                                      <td>{barber.notes || "—"}</td>
+
+                                      <td data-label="Notes">{barber.notes || "—"}</td>
+
                                       <td className="table-actions">
-                                          <button className="text-button" onClick={() => openEdit(barber)}>
+                                          <button
+                                              className="barber-action-button edit-action"
+                                              onClick={() => openEdit(barber)}
+                                          >
                                               Edit
                                           </button>
+
+                                          {barber.password_setup_required && (
+                                              <button
+                                                  className="barber-action-button invitation-action"
+                                                  disabled={resendActivation.isPending || barber.status !== "ACTIVE"}
+                                                  onClick={() => resendActivation.mutate(barber.id)}
+                                              >
+                                                  {resendActivation.isPending ? "Sending…" : "Resend Invitation"}
+                                              </button>
+                                          )}
+
                                           <button
-                                              className="text-button"
+                                              className={`barber-action-button ${
+                                                  barber.status === "ACTIVE" ? "deactivate-action" : "activate-action"
+                                              }`}
                                               disabled={changeStatus.isPending}
                                               onClick={() =>
                                                   changeStatus.mutate({
@@ -167,6 +197,17 @@ export function BarbersPage() {
               {changeStatus.error && (
                   <div className="error-banner inline-error" role="alert">
                       {changeStatus.error.message}
+                  </div>
+              )}
+              {resendActivation.error && (
+                  <div className="error-banner inline-error" role="alert">
+                      {resendActivation.error.message}
+                  </div>
+              )}
+
+              {resendActivation.isSuccess && (
+                  <div className="form-hint" role="status">
+                      {resendActivation.data.message}
                   </div>
               )}
           </section>
