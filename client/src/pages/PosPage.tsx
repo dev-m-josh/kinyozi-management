@@ -132,33 +132,77 @@ export function PosPage({ user }: { user: User }) {
                   {items.map((item, index) => {
                     const selectedService = activeServices.find((service) => service.id === item.serviceId)
                     return (
-                      <div className="pos-line" key={index}>
-                        <label>Service
-                          <select required value={item.serviceId} onChange={(event) => updateLine(index, { serviceId: event.target.value })}>
-                            <option value="">Choose service</option>
-                            {activeServices.map((service) => (
-                              <option key={service.id} value={service.id}>{service.name} · KSh {Number(service.price).toLocaleString()}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>Qty
-                          <input type="number" min="1" max="100" step="1" required value={item.quantity}
-                            onChange={(event) => updateLine(index, { quantity: Number(event.target.value) })} />
-                        </label>
-                        {user.role === 'OWNER' && (
-                          <label>Performed by
-                            <select value={item.performer} onChange={(event) => updateLine(index, { performer: event.target.value })}>
-                              <option value="OWNER">{user.fullName} (owner)</option>
-                              {activeBarbers.map((barber) => (
-                                <option key={barber.id} value={barber.id}>{barber.full_name}</option>
-                              ))}
-                            </select>
-                          </label>
-                        )}
-                        <strong className="pos-line-total">KSh {((selectedService ? Number(selectedService.price) : 0) * item.quantity).toLocaleString()}</strong>
-                        {items.length > 1 && <button type="button" className="text-button" onClick={() => setItems((current) => current.filter((_, lineIndex) => lineIndex !== index))}>Remove</button>}
-                      </div>
-                    )
+                        <div className="pos-line" key={index}>
+                            <label>
+                                Service
+                                <select
+                                    required
+                                    value={item.serviceId}
+                                    onChange={(event) => updateLine(index, { serviceId: event.target.value })}
+                                >
+                                    <option value="">Choose service</option>
+                                    {activeServices
+                                        .filter(
+                                            (service) =>
+                                                !items.some(
+                                                    (otherItem, otherIndex) =>
+                                                        otherIndex !== index && otherItem.serviceId === service.id,
+                                                ),
+                                        )
+                                        .map((service) => (
+                                            <option key={service.id} value={service.id}>
+                                                {service.name} · KSh {Number(service.price).toLocaleString()}
+                                            </option>
+                                        ))}
+                                </select>
+                            </label>
+                            <label>
+                                Qty
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="100"
+                                    step="1"
+                                    required
+                                    value={item.quantity}
+                                    onChange={(event) => updateLine(index, { quantity: Number(event.target.value) })}
+                                />
+                            </label>
+                            {user.role === "OWNER" && (
+                                <label>
+                                    Performed by
+                                    <select
+                                        value={item.performer}
+                                        onChange={(event) => updateLine(index, { performer: event.target.value })}
+                                    >
+                                        <option value="OWNER">{user.fullName} (owner)</option>
+                                        {activeBarbers.map((barber) => (
+                                            <option key={barber.id} value={barber.id}>
+                                                {barber.full_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
+                            <strong className="pos-line-total">
+                                KSh{" "}
+                                {(
+                                    (selectedService ? Number(selectedService.price) : 0) * item.quantity
+                                ).toLocaleString()}
+                            </strong>
+                            {items.length > 1 && (
+                                <button
+                                    type="button"
+                                    className="text-button"
+                                    onClick={() =>
+                                        setItems((current) => current.filter((_, lineIndex) => lineIndex !== index))
+                                    }
+                                >
+                                    Remove
+                                </button>
+                            )}
+                        </div>
+                    );
                   })}
                 </div>
               </div>
