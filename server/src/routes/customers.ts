@@ -9,7 +9,7 @@ customersRouter.use(authenticate);
 
 const customerSchema = z.object({
     fullName: z.string().trim().min(2).max(120),
-    phone: z.string().trim().min(9).max(16),
+    phone: z.string().trim().max(16).optional(),
     email: z.union([z.string().trim().email().max(254), z.literal("")]).optional(),
     notes: z.string().trim().max(2000).optional(),
 });
@@ -61,8 +61,9 @@ customersRouter.post("/", authorize("OWNER"), async (req, res) => {
         res.status(400).json({ error: parsed.error.flatten() });
         return;
     }
-    const phone = normalizeKenyanPhone(parsed.data.phone);
-    if (!phone) {
+    const phone = parsed.data.phone ? normalizeKenyanPhone(parsed.data.phone) : null;
+
+    if (parsed.data.phone && !phone) {
         res.status(400).json({ error: "Enter a valid Kenyan phone number" });
         return;
     }
@@ -107,16 +108,19 @@ customersRouter.patch("/:id", authorize("OWNER"), async (req, res) => {
         res.status(400).json({ error: "Invalid customer ID" });
         return;
     }
-    const parsed = customerSchema.partial().refine(
-        (value) => Object.keys(value).length > 0,
-        "Provide at least one field to update",
-    ).safeParse(req.body);
+    const parsed = customerSchema.partial().safeParse(req.body);
     if (!parsed.success) {
         res.status(400).json({ error: parsed.error.flatten() });
         return;
     }
-    const phone = parsed.data.phone === undefined ? undefined : normalizeKenyanPhone(parsed.data.phone);
-    if (parsed.data.phone !== undefined && !phone) {
+    const phone =
+        parsed.data.phone === undefined
+            ? undefined
+            : parsed.data.phone
+              ? normalizeKenyanPhone(parsed.data.phone)
+              : null;
+
+    if (parsed.data.phone && !phone) {
         res.status(400).json({ error: "Enter a valid Kenyan phone number" });
         return;
     }
@@ -127,15 +131,16 @@ customersRouter.patch("/:id", authorize("OWNER"), async (req, res) => {
         const updated = await client.query(
             `UPDATE customers SET
                 full_name = COALESCE($2, full_name),
-                phone = COALESCE($3, phone),
-                email = CASE WHEN $4::boolean THEN NULLIF($5, '') ELSE email END,
-                notes = CASE WHEN $6::boolean THEN $7 ELSE notes END,
+                phone = CASE WHEN $3::boolean THEN $4 ELSE phone END,
+                email = CASE WHEN $5::boolean THEN NULLIF($6, '') ELSE email END,
+                notes = CASE WHEN $7::boolean THEN $8 ELSE notes END,
                 updated_at = NOW()
-             WHERE id = $1
-             RETURNING id, full_name, phone, email, notes, created_at, updated_at`,
+            WHERE id = $1
+            RETURNING id, full_name, phone, email, notes, created_at, updated_at`,
             [
                 req.params.id,
                 parsed.data.fullName ?? null,
+                parsed.data.phone !== undefined,
                 phone ?? null,
                 parsed.data.email !== undefined,
                 parsed.data.email ?? null,

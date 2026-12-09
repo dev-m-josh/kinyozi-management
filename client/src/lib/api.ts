@@ -10,14 +10,14 @@ export type User = {
 }
 
 export type Customer = {
-  id: string
-  full_name: string
-  phone: string
-  email: string | null
-  notes: string | null
-  created_at: string
-  updated_at: string
-}
+  id: string;
+  full_name: string;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  created_at: string;
+  updated_at: string;
+};
 
 export type Barber = {
     id: string;
