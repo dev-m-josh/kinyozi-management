@@ -185,7 +185,7 @@ export function CustomersPage({ role }: { role: UserRole }) {
                   <div className="empty-state">No customers found.</div>
               ) : (
                   <div className="table-wrap">
-                      <table>
+                      <table className="customers-table">
                           <thead>
                               <tr>
                                   <th>Name</th>
@@ -198,11 +198,11 @@ export function CustomersPage({ role }: { role: UserRole }) {
                           <tbody>
                               {rows.map((customer) => (
                                   <tr key={customer.id}>
-                                      <td>{customer.full_name}</td>
-                                      <td>{customer.phone || "—"}</td>
-                                      <td>{customer.email || "—"}</td>
-                                      <td>{formatDate(customer.created_at)}</td>
-                                      <td className="table-actions">
+                                      <td data-label="Name">{customer.full_name}</td>
+                                      <td data-label="Phone">{customer.phone || "—"}</td>
+                                      <td data-label="Email">{customer.email || "—"}</td>
+                                      <td data-label="Registered">{formatDate(customer.created_at)}</td>
+                                      <td data-label="Actions" className="table-actions">
                                           <button className="text-button" onClick={() => setHistoryCustomer(customer)}>
                                               History
                                           </button>

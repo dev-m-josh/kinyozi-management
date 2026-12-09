@@ -731,6 +731,73 @@ select:focus { border-color:#b9915d;outline:none;box-shadow:0 0 0 3px rgba(185,1
       width: 100%;
       justify-content: center;
     }
+    /* Customers: mobile card layout */
+    .customers-table,
+    .customers-table tbody {
+      display: block;
+      width: 100%;
+    }
+
+    .customers-table thead {
+      display: none;
+    }
+
+    .customers-table tbody {
+      display: grid;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .customers-table tbody tr {
+      display: grid;
+      gap: 0;
+      overflow: hidden;
+      border: 1px solid #e7eae4;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 3px 12px rgba(32, 49, 39, .04);
+    }
+
+    .customers-table tbody tr:hover {
+      background: #fff;
+    }
+
+    .customers-table tbody td {
+      display: grid;
+      grid-template-columns: minmax(88px, 34%) minmax(0, 1fr);
+      align-items: start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: 1px solid #f0f2ee;
+      white-space: normal;
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    .customers-table tbody td::before {
+      content: attr(data-label);
+      color: #89948c;
+      text-align: left;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      font-size: 9px;
+      font-weight: 850;
+    }
+
+    .customers-table tbody td:last-child {
+      border-bottom: 0;
+    }
+
+    .customers-table .table-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .customers-table .table-actions .text-button {
+      min-height: 34px;
+    }
   .sales-table,.sales-table tbody { display:block;width:100%; }
   .sales-table thead { display:none; }
   .sales-table tbody { display:grid;gap:12px;padding:12px; }
