@@ -61,13 +61,23 @@ export function BarbersPage() {
     },
   });
 
+    const [statusConfirmation, setStatusConfirmation] = useState<{
+        id: string;
+        name: string;
+        status: "ACTIVE" | "INACTIVE";
+    } | null>(null);
+
   const changeStatus = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) => api(`/barbers/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    }),
-    onSuccess: refresh,
-  })
+      mutationFn: ({ id, status }: { id: string; status: "ACTIVE" | "INACTIVE" }) =>
+          api(`/barbers/${id}`, {
+              method: "PATCH",
+              body: JSON.stringify({ status }),
+          }),
+      onSuccess: () => {
+          setStatusConfirmation(null);
+          refresh();
+      },
+  });
 
     const resendActivation = useMutation({
         mutationFn: (id: string) =>
@@ -179,8 +189,9 @@ export function BarbersPage() {
                                               }`}
                                               disabled={changeStatus.isPending}
                                               onClick={() =>
-                                                  changeStatus.mutate({
+                                                  setStatusConfirmation({
                                                       id: barber.id,
+                                                      name: barber.full_name,
                                                       status: barber.status === "ACTIVE" ? "INACTIVE" : "ACTIVE",
                                                   })
                                               }
@@ -314,6 +325,55 @@ export function BarbersPage() {
                           </button>
                       </div>
                   </form>
+              </Modal>
+          )}
+          {statusConfirmation && (
+              <Modal
+                  title={statusConfirmation.status === "INACTIVE" ? "Deactivate Barber" : "Activate Barber"}
+                  onClose={() => setStatusConfirmation(null)}
+              >
+                  <div className="form-stack">
+                      <p>
+                          Are you sure you want to{" "}
+                          <strong>{statusConfirmation.status === "INACTIVE" ? "deactivate" : "activate"}</strong>{" "}
+                          {statusConfirmation.name}?
+                      </p>
+
+                      {changeStatus.error && (
+                          <div className="error-banner" role="alert">
+                              {changeStatus.error.message}
+                          </div>
+                      )}
+
+                      <div className="form-actions">
+                          <button
+                              type="button"
+                              className="primary-button"
+                              disabled={changeStatus.isPending}
+                              onClick={() =>
+                                  changeStatus.mutate({
+                                      id: statusConfirmation.id,
+                                      status: statusConfirmation.status,
+                                  })
+                              }
+                          >
+                              {changeStatus.isPending
+                                  ? "Please wait…"
+                                  : statusConfirmation.status === "INACTIVE"
+                                    ? "Yes, deactivate"
+                                    : "Yes, activate"}
+                          </button>
+
+                          <button
+                              type="button"
+                              className="secondary-button"
+                              disabled={changeStatus.isPending}
+                              onClick={() => setStatusConfirmation(null)}
+                          >
+                              Cancel
+                          </button>
+                      </div>
+                  </div>
               </Modal>
           )}
       </div>
