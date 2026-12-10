@@ -62,8 +62,6 @@ reportsRouter.get("/", async (req, res) => {
                          AND ($2::date IS NULL OR expense.expense_date <= $2::date)`;
     const salaryDate = `($1::date IS NULL OR (salary.paid_at AT TIME ZONE 'Africa/Nairobi')::date >= $1::date)
                         AND ($2::date IS NULL OR (salary.paid_at AT TIME ZONE 'Africa/Nairobi')::date <= $2::date)`;
-    const movementDate = `($1::date IS NULL OR (movement.created_at AT TIME ZONE 'Africa/Nairobi')::date >= $1::date)
-                          AND ($2::date IS NULL OR (movement.created_at AT TIME ZONE 'Africa/Nairobi')::date <= $2::date)`;
     const itemScope = `($3::uuid IS NULL OR item.performed_by = $3::uuid)`;
     const selectedServiceOrder = serviceSort === "performed" ? "service_count DESC, revenue DESC" : "revenue DESC, service_count DESC";
 
@@ -399,49 +397,11 @@ reportsRouter.get("/", async (req, res) => {
         ),
     ] : [];
 
-    const inventoryQueries = owner ? [
-        pool.query(
-            `SELECT COUNT(*)::int AS item_count,
-                    COUNT(*) FILTER (WHERE quantity <= minimum_quantity)::int AS low_stock_count
-             FROM inventory_items WHERE active = TRUE`,
-        ),
-        pool.query(
-            `SELECT id, name, sku, unit, quantity::text AS quantity,
-                    minimum_quantity::text AS minimum_quantity, unit_cost::text AS unit_cost
-             FROM inventory_items WHERE active = TRUE
-             ORDER BY (quantity <= minimum_quantity) DESC, name`,
-        ),
-        pool.query(
-            `SELECT movement.movement_type,
-                    SUM(movement.quantity)::text AS quantity,
-                    COUNT(*)::int AS movement_count
-             FROM stock_movements AS movement
-             WHERE ${movementDate}
-             GROUP BY movement.movement_type
-             ORDER BY movement.movement_type`,
-            [from, to],
-        ),
-        pool.query(
-            `SELECT movement.id, movement.created_at,
-                    item.name AS item_name, item.unit,
-                    movement.movement_type, movement.quantity::text AS quantity,
-                    movement.balance_after::text AS balance_after, movement.notes,
-                    recorder.full_name AS recorded_by
-             FROM stock_movements AS movement
-             JOIN inventory_items AS item ON item.id = movement.inventory_item_id
-             JOIN users AS recorder ON recorder.id = movement.recorded_by
-             WHERE ${movementDate}
-             ORDER BY movement.created_at DESC
-             LIMIT 200`,
-            [from, to],
-        ),
-    ] : [];
-
     const businessNameQuery = owner
         ? pool.query("SELECT business_name FROM business_settings WHERE id = 1")
         : Promise.resolve({ rows: [{ business_name: null }] });
 
-    const additionalQueries = Promise.all([...customerQueries, ...inventoryQueries]);
+    const additionalQueries = Promise.all(customerQueries);
     const [
         metricsResult, trendResult, serviceResult, historyResult, barberResult, paymentResult,
         expenseMetricsResult, expenseCategoryResult, expenseHistoryResult,
@@ -454,8 +414,7 @@ reportsRouter.get("/", async (req, res) => {
         financialTotalsQuery, businessNameQuery, additionalQueries,
     ]);
 
-    const ownerCustomerRows = owner ? additionalResults.slice(0, customerQueries.length).map((result) => result.rows) : [];
-    const ownerInventoryRows = owner ? additionalResults.slice(customerQueries.length).map((result) => result.rows) : [];
+    const ownerCustomerRows = owner ? additionalResults.map((result) => result.rows) : [];
     const metrics = metricsResult.rows[0] ?? {};
     const salesTotalCount = Number(historyResult.rows[0]?.total_count ?? 0);
     const expenseTotalCount = Number(expenseHistoryResult.rows[0]?.total_count ?? 0);
@@ -513,12 +472,6 @@ reportsRouter.get("/", async (req, res) => {
             ...customerMetrics,
             ...returningMetrics,
             mostFrequent: ownerCustomerRows[2] ?? [],
-        };
-        response.inventory = {
-            ...ownerInventoryRows[0]?.[0],
-            items: ownerInventoryRows[1] ?? [],
-            movementsByType: ownerInventoryRows[2] ?? [],
-            movements: ownerInventoryRows[3] ?? [],
         };
         response.salary = {
             ...response.salary as object,

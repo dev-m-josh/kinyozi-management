@@ -21,8 +21,8 @@ import autoTable from 'jspdf-autotable'
 import { api, type UserRole } from '../lib/api'
 import { formatReportDate, formatReportPeriod, formatReportTimestamp } from '../lib/report-date'
 
-type ReportTab = 'overview' | 'sales' | 'barbers' | 'expenses' | 'payments' | 'customers' | 'inventory' | 'salary'
-type DatePreset = 'today' | 'yesterday' | 'this-week' | 'last-week' | 'this-month' | 'last-month' | 'this-year' | 'custom'
+type ReportTab = 'overview' | 'sales' | 'barbers' | 'expenses' | 'payments' | 'customers' | 'salary';
+type DatePreset = 'today' | 'yesterday' | 'this-week' | 'last-week' | 'this-month' | 'last-month' | 'this-year' | 'custom';
 type ReportRow = Record<string, string | number | null>
 
 type ReportResponse = {
@@ -52,18 +52,11 @@ type ReportResponse = {
     history: Array<Record<string, string | number | null>>
   }
   customers?: {
-    registered_customers: number
-    new_customers: number
-    returning_customers: number
-    mostFrequent: Array<{ customer_name: string; visits: number; spending: string; last_visit: string }>
-  }
-  inventory?: {
-    item_count: number
-    low_stock_count: number
-    items: Array<Record<string, string | number | null>>
-    movementsByType: Array<{ movement_type: string; quantity: string; movement_count: number }>
-    movements: Array<Record<string, string | number | null>>
-  }
+    registered_customers: number;
+    new_customers: number;
+    returning_customers: number;
+    mostFrequent: Array<{ customer_name: string; visits: number; spending: string; last_visit: string; }>;
+  };
 }
 
 const todayInNairobi = () => {
@@ -211,13 +204,6 @@ function rowsForTab(data: ReportResponse, tab: ReportTab): { columns: string[]; 
       'Last visit': formatDate(row.last_visit),
     })),
   }
-  if (tab === 'inventory') return {
-    columns: ['Item', 'SKU', 'Quantity', 'Unit', 'Minimum quantity', 'Unit cost'],
-    rows: (data.inventory?.items ?? []).map((row) => ({
-      Item: row.name, SKU: row.sku, Quantity: row.quantity, Unit: row.unit,
-      'Minimum quantity': row.minimum_quantity, 'Unit cost': `KSh ${money(row.unit_cost as string | number | null)}`,
-    })),
-  }
   return {
     columns: ['Metric', 'Value'],
     rows: Object.entries(data.role === 'OWNER' ? data.financial ?? {} : data.sales.metrics)
@@ -276,14 +262,21 @@ function ReportsPageContent({ role }: { role: UserRole }) {
     enabled: role === 'OWNER',
   })
 
-  const tabs: Array<{ id: ReportTab; label: string }> = role === 'OWNER'
-    ? [
-      { id: 'overview', label: 'Overview' }, { id: 'sales', label: 'Sales' },
-      { id: 'barbers', label: 'Barbers & services' }, { id: 'expenses', label: 'Expenses' },
-      { id: 'payments', label: 'Payments' }, { id: 'customers', label: 'Customers' },
-      { id: 'inventory', label: 'Inventory' },
-    ]
-    : [{ id: 'overview', label: 'Overview' }, { id: 'sales', label: 'My sales' }, { id: 'salary', label: 'My salary' }]
+  const tabs: Array<{ id: ReportTab; label: string }> =
+      role === "OWNER"
+          ? [
+                { id: "overview", label: "Overview" },
+                { id: "sales", label: "Sales" },
+                { id: "barbers", label: "Barbers & services" },
+                { id: "expenses", label: "Expenses" },
+                { id: "payments", label: "Payments" },
+                { id: "customers", label: "Customers" },
+            ]
+          : [
+                { id: "overview", label: "Overview" },
+                { id: "sales", label: "My sales" },
+                { id: "salary", label: "My salary" },
+            ];
   const data = report.data
   const salesMetrics = data?.sales.metrics ?? {}
   const expenseMetrics = data?.expenses?.metrics ?? {}
@@ -377,342 +370,737 @@ function ReportsPageContent({ role }: { role: UserRole }) {
   }
 
   return (
-    <div className="page-stack reports-page">
-      <header className="page-heading">
-        <div><p className="eyebrow">Business performance and analytics</p><h1>Reports</h1></div>
-        <div className="report-export-actions">
-          <button className="secondary-button" type="button" onClick={exportCsv} disabled={!data}>Export CSV</button>
-          <button className="secondary-button" type="button" onClick={exportPdf} disabled={!data}>Export PDF</button>
-        </div>
-      </header>
-
-      <section className="report-filter-panel">
-        <div className="report-preset-row" role="group" aria-label="Report date presets">
-          {([
-            ['today', 'Today'], ['yesterday', 'Yesterday'], ['this-week', 'This week'],
-            ['last-week', 'Last week'], ['this-month', 'This month'], ['last-month', 'Last month'],
-            ['this-year', 'This year'],
-          ] as Array<[DatePreset, string]>).map(([value, label]) => (
-            <button type="button" className={preset === value ? 'active' : ''} key={value} onClick={() => changePreset(value)}>{label}</button>
-          ))}
-          <button type="button" className={preset === 'custom' ? 'active' : ''} onClick={() => setPreset('custom')}>Custom range</button>
-        </div>
-        <div className="report-filter-fields">
-          <label>From<input type="date" value={from} max={to || undefined} onChange={(event) => updateDate('from', event.target.value)} /></label>
-          <label>To<input type="date" value={to} min={from || undefined} onChange={(event) => updateDate('to', event.target.value)} /></label>
-          {role === 'OWNER' && <label>Barber
-            <select value={barberProfileId} onChange={(event) => {
-              setBarberProfileId(event.target.value)
-              setPage(1)
-            }}>
-              <option value="">All performers</option>
-              {barbers.data?.barbers.map((barber) => <option key={barber.id} value={barber.id}>{barber.full_name}</option>)}
-            </select>
-          </label>}
-          {(tab === 'sales' || tab === 'expenses') && <label className="report-search">Search
-            <input type="search" value={search} placeholder="Search reports…" onChange={(event) => {
-              setSearch(event.target.value)
-              setPage(1)
-            }} />
-          </label>}
-        </div>
-      </section>
-
-      <nav className="report-tabs" aria-label="Report sections">
-        {tabs.map((item) => <button key={item.id} type="button" className={tab === item.id ? 'active' : ''} onClick={() => {
-          setTab(item.id)
-          setPage(1)
-        }}>{item.label}</button>)}
-      </nav>
-
-      {report.isPending ? <div className="panel empty-state">Loading reports…</div>
-        : report.error ? <div className="error-banner" role="alert">{report.error.message}</div>
-          : data && <>
-            {(tab === 'overview' || tab === 'sales' || tab === 'barbers') && (
-              <div className="report-metrics-grid">
-                {role === 'OWNER' && !barberProfileId ? <>
-                  <MetricCard label="Gross sales" value={`KSh ${money(data.financial?.gross_sales)}`} />
-                  <MetricCard label="Net sales" value={`KSh ${money(data.financial?.net_sales)}`} />
-                  <MetricCard label="Total expenses" value={`KSh ${money(expenseMetrics.total_expenses)}`} note={`${expenseMetrics.expense_count ?? 0} records`} />
-                  <MetricCard label="Salary expenses" value={`KSh ${money(expenseMetrics.salary_expenses)}`} />
-                  <MetricCard label="Non-salary expenses" value={`KSh ${money(expenseMetrics.non_salary_expenses)}`} />
-                  <MetricCard label="Operating result" value={`KSh ${money(data.financial?.netOperatingResult)}`} note="Net sales less total expenses" />
-                  <MetricCard label="Sales" value={String(salesMetrics.sale_count ?? 0)} />
-                  <MetricCard label="Customers served" value={String(salesMetrics.customers_served ?? 0)} />
-                  <MetricCard label="Average sale" value={`KSh ${money(salesMetrics.average_sale_value)}`} />
-                </> : <>
-                  <MetricCard label="Personal service revenue" value={`KSh ${money(salesMetrics.personal_service_revenue)}`} />
-                  <MetricCard label="Sales with your services" value={String(salesMetrics.sale_count ?? 0)} />
-                  <MetricCard label="Customers served" value={String(salesMetrics.customers_served ?? 0)} />
-                  <MetricCard label="Average service sale" value={`KSh ${money(salesMetrics.average_sale_value)}`} />
-                  <MetricCard label="Salary payments" value={`KSh ${money(data.salary.total)}`} note={`${data.salary.paymentCount} payments`} />
-                </>}
+      <div className="page-stack reports-page">
+          <header className="page-heading">
+              <div>
+                  <p className="eyebrow">Business performance and analytics</p>
+                  <h1>Reports</h1>
               </div>
-            )}
-
-            {(tab === 'overview' || tab === 'sales') && <section className="report-section-grid">
-              <ChartPanel title="Sales trend">
-                <div className="report-chart-control"><label>Group by
-                  <select value={trend} onChange={(event) => setTrend(event.target.value as typeof trend)}>
-                    <option value="day">Daily</option><option value="week">Weekly</option><option value="month">Monthly</option>
-                  </select>
-                </label></div>
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={data.sales.trend} margin={{ top: 10, right: 12, bottom: 4, left: 12 }}>
-                    <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                    <XAxis dataKey="period" tickFormatter={formatPeriod} tick={{ fontSize: 10 }} />
-                    <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Line name="Sales" type="monotone" dataKey="revenue" stroke="#2d6142" strokeWidth={2.5} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </ChartPanel>
-              {role === 'OWNER' && <ChartPanel title="Revenue vs expenses">
-                <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={revenueExpenseTrend} margin={{ top: 10, right: 12, bottom: 4, left: 12 }}>
-                    <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                    <XAxis dataKey="period" tickFormatter={formatPeriod} tick={{ fontSize: 10 }} />
-                    <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
-                    <Tooltip content={<ChartTooltip />} /><Legend />
-                    <Bar name="Expenses" dataKey="total_expenses" fill="#b2864e" radius={[4, 4, 0, 0]} />
-                    <Line name="Sales revenue" dataKey="revenue" stroke="#2d6142" strokeWidth={2} dot={false} />
-                  </ComposedChart>
-                </ResponsiveContainer>
-              </ChartPanel>}
-            </section>}
-
-            {(tab === 'overview' || tab === 'barbers') && role === 'OWNER' && <section className="report-section-grid">
-              <ChartPanel title="Service revenue by performer">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.barbers ?? []} margin={{ top: 10, right: 12, bottom: 36, left: 12 }}>
-                    <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                    <XAxis dataKey="barber_name" interval={0} angle={-20} textAnchor="end" tick={{ fontSize: 9 }} />
-                    <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Bar name="Service revenue" dataKey="revenue" fill="#2d6142" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartPanel>
-              <ChartPanel title="Popular services">
-                <div className="report-chart-control"><label>Sort by
-                  <select value={serviceSort} onChange={(event) => setServiceSort(event.target.value as typeof serviceSort)}>
-                    <option value="revenue">Highest revenue</option><option value="performed">Most performed</option>
-                  </select>
-                </label></div>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.sales.byService.slice(0, 10)} layout="vertical" margin={{ top: 4, right: 18, bottom: 4, left: 12 }}>
-                    <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                    <XAxis type="number" tickFormatter={currencyTick} tick={{ fontSize: 9 }} />
-                    <YAxis type="category" dataKey="service_name" width={95} tick={{ fontSize: 9 }} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Bar name="Revenue" dataKey="revenue" fill="#b2864e" radius={[0, 4, 4, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartPanel>
-            </section>}
-
-            {(tab === 'overview' || tab === 'expenses') && role === 'OWNER' && <section className="report-section-grid">
-              <ChartPanel title="Expenses by category">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.expenses?.byCategory ?? []} margin={{ top: 10, right: 12, bottom: 40, left: 12 }}>
-                    <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                    <XAxis dataKey="category" interval={0} angle={-25} textAnchor="end" tick={{ fontSize: 8 }} />
-                    <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Bar name="Expenses" dataKey="amount" radius={[4, 4, 0, 0]}>
-                      {(data.expenses?.byCategory ?? []).map((row, index) => <Cell key={row.category_id} fill={chartColors[index % chartColors.length]} />)}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartPanel>
-              <ChartPanel title="Expenses over time">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={data.expenses?.trend ?? []} margin={{ top: 10, right: 12, bottom: 4, left: 12 }}>
-                    <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                    <XAxis dataKey="period" tickFormatter={formatPeriod} tick={{ fontSize: 10 }} />
-                    <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Line name="Total expenses" type="monotone" dataKey="total_expenses" stroke="#b2864e" strokeWidth={2.5} dot={false} />
-                    <Line name="Salary expenses" type="monotone" dataKey="salary_expenses" stroke="#8a6d9e" strokeWidth={2} dot={false} />
-                  </LineChart>
-                </ResponsiveContainer>
-              </ChartPanel>
-            </section>}
-
-            {(tab === 'overview' || tab === 'payments') && role === 'OWNER' && <section className="report-section-grid">
-              <ChartPanel title="Confirmed payments by method">
-                {paymentData && Number(paymentData.total) > 0
-                  ? <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie data={[
-                        { name: 'Cash received', value: Number(paymentData.cash_total) },
-                        { name: 'M-Pesa verified', value: Number(paymentData.mpesa_total) },
-                      ].filter((item) => item.value > 0)} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={4} label>
-                        <Cell fill="#2d6142" /><Cell fill="#b2864e" />
-                      </Pie>
-                      <Tooltip formatter={(value) => {
-                        const numericValue = typeof value === 'number'
-                          ? value
-                          : typeof value === 'string' && Number.isFinite(Number(value))
-                            ? Number(value)
-                            : null
-                        return numericValue === null ? 'Value unavailable' : `KSh ${money(numericValue)}`
-                      }} />
-                      <Legend />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  : <div className="empty-state">No confirmed payments in this date range.</div>}
-              </ChartPanel>
-              {paymentData && <div className="report-metrics-grid report-payment-metrics">
-                <MetricCard label="Cash received" value={`KSh ${money(paymentData.cash_total)}`} note={`${paymentData.cash_count} transactions`} />
-                <MetricCard label="M-Pesa verified" value={`KSh ${money(paymentData.mpesa_total)}`} note={`${paymentData.mpesa_count} transactions`} />
-                <MetricCard label="Cash contribution" value={`${Number(paymentData.total) ? (Number(paymentData.cash_total) / Number(paymentData.total) * 100).toFixed(1) : '0.0'}%`} />
-                <MetricCard label="M-Pesa contribution" value={`${Number(paymentData.total) ? (Number(paymentData.mpesa_total) / Number(paymentData.total) * 100).toFixed(1) : '0.0'}%`} />
-              </div>}
-            </section>}
-
-            {(tab === 'overview' || tab === 'customers') && role === 'OWNER' && <section className="report-section-grid report-customer-summary">
-              <div className="report-metrics-grid">
-                <MetricCard label="Registered customers" value={String(data.customers?.registered_customers ?? 0)} />
-                <MetricCard label="New in period" value={String(data.customers?.new_customers ?? 0)} />
-                <MetricCard label="Returning customers" value={String(data.customers?.returning_customers ?? 0)} note="2+ completed sales in this range" />
+              <div className="report-export-actions">
+                  <button className="secondary-button" type="button" onClick={exportCsv} disabled={!data}>
+                      Export CSV
+                  </button>
+                  <button className="secondary-button" type="button" onClick={exportPdf} disabled={!data}>
+                      Export PDF
+                  </button>
               </div>
-              <ChartPanel title="Most frequent customers">
-                <ReportTable columns={[
-                  { key: 'customer_name', label: 'Customer' }, { key: 'visits', label: 'Visits' },
-                  { key: 'spending', label: 'Spending', format: (value) => `KSh ${money(value)}` },
-                  { key: 'last_visit', label: 'Last visit', format: (value) => formatDate(String(value)) },
-                ]} rows={(data.customers?.mostFrequent ?? []) as unknown as ReportRow[]} />
-              </ChartPanel>
-            </section>}
+          </header>
 
-            {(tab === 'overview' || tab === 'inventory') && role === 'OWNER' && <section className="report-section-grid">
-              <div className="report-metrics-grid">
-                <MetricCard label="Active inventory items" value={String(data.inventory?.item_count ?? 0)} />
-                <MetricCard label="Low-stock items" value={String(data.inventory?.low_stock_count ?? 0)} />
+          <section className="report-filter-panel">
+              <div className="report-preset-row" role="group" aria-label="Report date presets">
+                  {(
+                      [
+                          ["today", "Today"],
+                          ["yesterday", "Yesterday"],
+                          ["this-week", "This week"],
+                          ["last-week", "Last week"],
+                          ["this-month", "This month"],
+                          ["last-month", "Last month"],
+                          ["this-year", "This year"],
+                      ] as Array<[DatePreset, string]>
+                  ).map(([value, label]) => (
+                      <button
+                          type="button"
+                          className={preset === value ? "active" : ""}
+                          key={value}
+                          onClick={() => changePreset(value)}
+                      >
+                          {label}
+                      </button>
+                  ))}
+                  <button
+                      type="button"
+                      className={preset === "custom" ? "active" : ""}
+                      onClick={() => setPreset("custom")}
+                  >
+                      Custom range
+                  </button>
               </div>
-              <ChartPanel title="Stock movements in period">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.inventory?.movementsByType ?? []} margin={{ top: 10, right: 12, bottom: 4, left: 12 }}>
-                    <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                    <XAxis dataKey="movement_type" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} />
-                    <Tooltip content={<ChartTooltip />} />
-                    <Bar name="Quantity" dataKey="quantity" fill="#6087a7" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </ChartPanel>
-              <ChartPanel title="Current stock">
-                <ReportTable columns={[
-                  { key: 'name', label: 'Item' }, { key: 'quantity', label: 'Quantity' }, { key: 'unit', label: 'Unit' },
-                  { key: 'minimum_quantity', label: 'Minimum' },
-                  { key: 'unit_cost', label: 'Unit cost', format: (value) => value ? `KSh ${money(value)}` : '—' },
-                ]} rows={(data.inventory?.items ?? []) as ReportRow[]} />
-              </ChartPanel>
-              <ChartPanel title="Inventory movement history">
-                <ReportTable columns={[
-                  { key: 'created_at', label: 'Date', format: (value) => formatTimestamp(String(value)) },
-                  { key: 'item_name', label: 'Item' }, { key: 'movement_type', label: 'Movement' },
-                  { key: 'quantity', label: 'Quantity' }, { key: 'balance_after', label: 'Balance after' },
-                  { key: 'recorded_by', label: 'Recorded by' }, { key: 'notes', label: 'Notes' },
-                ]} rows={(data.inventory?.movements ?? []) as ReportRow[]} />
-              </ChartPanel>
-            </section>}
-
-            {(tab === 'barbers' || (tab === 'overview' && role === 'OWNER')) && role === 'OWNER' && (
-              <section className="report-panel">
-                <h2>Barber performance</h2>
-                <ReportTable columns={[
-                  { key: 'barber_name', label: 'Barber' }, { key: 'role', label: 'Role' },
-                  { key: 'service_count', label: 'Services performed' }, { key: 'sale_count', label: 'Sales' },
-                  { key: 'revenue', label: 'Service revenue', format: (value) => `KSh ${money(value)}` },
-                  { key: 'average_sale_value', label: 'Average sale', format: (value) => `KSh ${money(value)}` },
-                ]} rows={(data.barbers ?? []) as unknown as ReportRow[]} emptyMessage="No completed services for this period." />
-              </section>
-            )}
-
-            {(tab === 'sales' || tab === 'overview') && <section className="report-panel">
-              <div className="report-panel-heading"><h2>Sales detail</h2>
-                {tab === 'sales' && <div className="report-chart-control"><label>Services sort
-                  <select value={serviceSort} onChange={(event) => setServiceSort(event.target.value as typeof serviceSort)}>
-                    <option value="revenue">Highest revenue</option><option value="performed">Most performed</option>
-                  </select>
-                </label></div>}
+              <div className="report-filter-fields">
+                  <label>
+                      From
+                      <input
+                          type="date"
+                          value={from}
+                          max={to || undefined}
+                          onChange={(event) => updateDate("from", event.target.value)}
+                      />
+                  </label>
+                  <label>
+                      To
+                      <input
+                          type="date"
+                          value={to}
+                          min={from || undefined}
+                          onChange={(event) => updateDate("to", event.target.value)}
+                      />
+                  </label>
+                  {role === "OWNER" && (
+                      <label>
+                          Barber
+                          <select
+                              value={barberProfileId}
+                              onChange={(event) => {
+                                  setBarberProfileId(event.target.value);
+                                  setPage(1);
+                              }}
+                          >
+                              <option value="">All performers</option>
+                              {barbers.data?.barbers.map((barber) => (
+                                  <option key={barber.id} value={barber.id}>
+                                      {barber.full_name}
+                                  </option>
+                              ))}
+                          </select>
+                      </label>
+                  )}
+                  {(tab === "sales" || tab === "expenses") && (
+                      <label className="report-search">
+                          Search
+                          <input
+                              type="search"
+                              value={search}
+                              placeholder="Search reports…"
+                              onChange={(event) => {
+                                  setSearch(event.target.value);
+                                  setPage(1);
+                              }}
+                          />
+                      </label>
+                  )}
               </div>
-              <ReportTable columns={[
-                { key: 'sale_number', label: 'Reference' },
-                { key: 'sold_at', label: 'Date', format: (value) => formatTimestamp(String(value)) },
-                { key: 'customer_name', label: 'Customer' }, { key: 'service_name', label: 'Service' },
-                { key: 'barber_name', label: 'Barber' }, { key: 'payment_method', label: 'Method' },
-                { key: 'amount', label: 'Amount', format: (value) => `KSh ${money(value)}` },
-              ]} rows={data.sales.history.rows as ReportRow[]} emptyMessage="No completed sales in this date range." />
-              {tab === 'sales' && <div className="report-table-footer">
-                <span>{data.sales.history.total} service records · Page {page}</span>
-                <div>
-                  <button className="secondary-button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</button>
-                  <button className="secondary-button" disabled={page * data.sales.history.pageSize >= data.sales.history.total} onClick={() => setPage((value) => value + 1)}>Next</button>
-                </div>
-              </div>}
-            </section>}
+          </section>
 
-            {tab === 'expenses' && role === 'OWNER' && <section className="report-panel">
-              <div className="report-panel-heading"><h2>Expense records</h2><span>{data.expenses?.history.total ?? 0} records</span></div>
-              <ReportTable columns={[
-                { key: 'expense_date', label: 'Expense date', format: (value) => formatDate(String(value)) },
-                { key: 'title', label: 'Title' }, { key: 'category', label: 'Category' },
-                { key: 'description', label: 'Description' }, { key: 'payment_method', label: 'Payment' },
-                { key: 'amount', label: 'Amount', format: (value) => `KSh ${money(value)}` },
-                { key: 'recorded_by', label: 'Recorded by' },
-              ]} rows={(data.expenses?.history.rows ?? []) as ReportRow[]} />
-              <div className="report-table-footer">
-                <span>Page {page}</span>
-                <div>
-                  <button className="secondary-button" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</button>
-                  <button className="secondary-button" disabled={page * (data.expenses?.history.pageSize ?? 25) >= (data.expenses?.history.total ?? 0)} onClick={() => setPage((value) => value + 1)}>Next</button>
-                </div>
+          <nav className="report-tabs" aria-label="Report sections">
+              {tabs.map((item) => (
+                  <button
+                      key={item.id}
+                      type="button"
+                      className={tab === item.id ? "active" : ""}
+                      onClick={() => {
+                          setTab(item.id);
+                          setPage(1);
+                      }}
+                  >
+                      {item.label}
+                  </button>
+              ))}
+          </nav>
+
+          {report.isPending ? (
+              <div className="panel empty-state">Loading reports…</div>
+          ) : report.error ? (
+              <div className="error-banner" role="alert">
+                  {report.error.message}
               </div>
-            </section>}
+          ) : (
+              data && (
+                  <>
+                      {(tab === "overview" || tab === "sales" || tab === "barbers") && (
+                          <div className="report-metrics-grid">
+                              {role === "OWNER" && !barberProfileId ? (
+                                  <>
+                                      <MetricCard
+                                          label="Gross sales"
+                                          value={`KSh ${money(data.financial?.gross_sales)}`}
+                                      />
+                                      <MetricCard label="Net sales" value={`KSh ${money(data.financial?.net_sales)}`} />
+                                      <MetricCard
+                                          label="Total expenses"
+                                          value={`KSh ${money(expenseMetrics.total_expenses)}`}
+                                          note={`${expenseMetrics.expense_count ?? 0} records`}
+                                      />
+                                      <MetricCard
+                                          label="Salary expenses"
+                                          value={`KSh ${money(expenseMetrics.salary_expenses)}`}
+                                      />
+                                      <MetricCard
+                                          label="Non-salary expenses"
+                                          value={`KSh ${money(expenseMetrics.non_salary_expenses)}`}
+                                      />
+                                      <MetricCard
+                                          label="Operating result"
+                                          value={`KSh ${money(data.financial?.netOperatingResult)}`}
+                                          note="Net sales less total expenses"
+                                      />
+                                      <MetricCard label="Sales" value={String(salesMetrics.sale_count ?? 0)} />
+                                      <MetricCard
+                                          label="Customers served"
+                                          value={String(salesMetrics.customers_served ?? 0)}
+                                      />
+                                      <MetricCard
+                                          label="Average sale"
+                                          value={`KSh ${money(salesMetrics.average_sale_value)}`}
+                                      />
+                                  </>
+                              ) : (
+                                  <>
+                                      <MetricCard
+                                          label="Personal service revenue"
+                                          value={`KSh ${money(salesMetrics.personal_service_revenue)}`}
+                                      />
+                                      <MetricCard
+                                          label="Sales with your services"
+                                          value={String(salesMetrics.sale_count ?? 0)}
+                                      />
+                                      <MetricCard
+                                          label="Customers served"
+                                          value={String(salesMetrics.customers_served ?? 0)}
+                                      />
+                                      <MetricCard
+                                          label="Average service sale"
+                                          value={`KSh ${money(salesMetrics.average_sale_value)}`}
+                                      />
+                                      <MetricCard
+                                          label="Salary payments"
+                                          value={`KSh ${money(data.salary.total)}`}
+                                          note={`${data.salary.paymentCount} payments`}
+                                      />
+                                  </>
+                              )}
+                          </div>
+                      )}
 
-            {tab === 'barbers' && role === 'OWNER' && <section className="report-panel">
-              <h2>Sales by service</h2>
-              <ReportTable columns={[
-                { key: 'service_name', label: 'Service' }, { key: 'service_count', label: 'Times performed' },
-                { key: 'sale_count', label: 'Sales' },
-                { key: 'revenue', label: 'Revenue', format: (value) => `KSh ${money(value)}` },
-                { key: 'contribution_percent', label: 'Contribution', format: (value) => `${value}%` },
-              ]} rows={data.sales.byService as unknown as ReportRow[]} />
-            </section>}
+                      {(tab === "overview" || tab === "sales") && (
+                          <section className="report-section-grid">
+                              <ChartPanel title="Sales trend">
+                                  <div className="report-chart-control">
+                                      <label>
+                                          Group by
+                                          <select
+                                              value={trend}
+                                              onChange={(event) => setTrend(event.target.value as typeof trend)}
+                                          >
+                                              <option value="day">Daily</option>
+                                              <option value="week">Weekly</option>
+                                              <option value="month">Monthly</option>
+                                          </select>
+                                      </label>
+                                  </div>
+                                  <ResponsiveContainer width="100%" height="100%">
+                                      <LineChart
+                                          data={data.sales.trend}
+                                          margin={{ top: 10, right: 12, bottom: 4, left: 12 }}
+                                      >
+                                          <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
+                                          <XAxis
+                                              dataKey="period"
+                                              tickFormatter={formatPeriod}
+                                              tick={{ fontSize: 10 }}
+                                          />
+                                          <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
+                                          <Tooltip content={<ChartTooltip />} />
+                                          <Line
+                                              name="Sales"
+                                              type="monotone"
+                                              dataKey="revenue"
+                                              stroke="#2d6142"
+                                              strokeWidth={2.5}
+                                              dot={false}
+                                          />
+                                      </LineChart>
+                                  </ResponsiveContainer>
+                              </ChartPanel>
+                              {role === "OWNER" && (
+                                  <ChartPanel title="Revenue vs expenses">
+                                      <ResponsiveContainer width="100%" height="100%">
+                                          <ComposedChart
+                                              data={revenueExpenseTrend}
+                                              margin={{ top: 10, right: 12, bottom: 4, left: 12 }}
+                                          >
+                                              <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
+                                              <XAxis
+                                                  dataKey="period"
+                                                  tickFormatter={formatPeriod}
+                                                  tick={{ fontSize: 10 }}
+                                              />
+                                              <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
+                                              <Tooltip content={<ChartTooltip />} />
+                                              <Legend />
+                                              <Bar
+                                                  name="Expenses"
+                                                  dataKey="total_expenses"
+                                                  fill="#b2864e"
+                                                  radius={[4, 4, 0, 0]}
+                                              />
+                                              <Line
+                                                  name="Sales revenue"
+                                                  dataKey="revenue"
+                                                  stroke="#2d6142"
+                                                  strokeWidth={2}
+                                                  dot={false}
+                                              />
+                                          </ComposedChart>
+                                      </ResponsiveContainer>
+                                  </ChartPanel>
+                              )}
+                          </section>
+                      )}
 
-            {(tab === 'overview' || tab === 'expenses') && role === 'OWNER' && <section className="report-panel">
-              <div className="report-panel-heading"><h2>Salary payments</h2><span>KSh {money(data.salary.total)} · {data.salary.paymentCount} payments</span></div>
-              <ReportTable columns={[
-                { key: 'paid_date', label: 'Payment date', format: (value) => formatDate(String(value)) },
-                { key: 'barber_name', label: 'Barber' },
-                { key: 'work_date', label: 'Work date', format: (value) => formatDate(String(value)) },
-                { key: 'entry_type', label: 'Type' },
-                { key: 'amount', label: 'Amount', format: (value) => `KSh ${money(value)}` },
-                { key: 'recorded_by', label: 'Recorded by' }, { key: 'notes', label: 'Notes' },
-              ]} rows={data.salary.history as ReportRow[]} />
-            </section>}
+                      {(tab === "overview" || tab === "barbers") && role === "OWNER" && (
+                          <section className="report-section-grid">
+                              <ChartPanel title="Service revenue by performer">
+                                  <ResponsiveContainer width="100%" height="100%">
+                                      <BarChart
+                                          data={data.barbers ?? []}
+                                          margin={{ top: 10, right: 12, bottom: 36, left: 12 }}
+                                      >
+                                          <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
+                                          <XAxis
+                                              dataKey="barber_name"
+                                              interval={0}
+                                              angle={-20}
+                                              textAnchor="end"
+                                              tick={{ fontSize: 9 }}
+                                          />
+                                          <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
+                                          <Tooltip content={<ChartTooltip />} />
+                                          <Bar
+                                              name="Service revenue"
+                                              dataKey="revenue"
+                                              fill="#2d6142"
+                                              radius={[4, 4, 0, 0]}
+                                          />
+                                      </BarChart>
+                                  </ResponsiveContainer>
+                              </ChartPanel>
+                              <ChartPanel title="Popular services">
+                                  <div className="report-chart-control">
+                                      <label>
+                                          Sort by
+                                          <select
+                                              value={serviceSort}
+                                              onChange={(event) =>
+                                                  setServiceSort(event.target.value as typeof serviceSort)
+                                              }
+                                          >
+                                              <option value="revenue">Highest revenue</option>
+                                              <option value="performed">Most performed</option>
+                                          </select>
+                                      </label>
+                                  </div>
+                                  <ResponsiveContainer width="100%" height="100%">
+                                      <BarChart
+                                          data={data.sales.byService.slice(0, 10)}
+                                          layout="vertical"
+                                          margin={{ top: 4, right: 18, bottom: 4, left: 12 }}
+                                      >
+                                          <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
+                                          <XAxis type="number" tickFormatter={currencyTick} tick={{ fontSize: 9 }} />
+                                          <YAxis
+                                              type="category"
+                                              dataKey="service_name"
+                                              width={95}
+                                              tick={{ fontSize: 9 }}
+                                          />
+                                          <Tooltip content={<ChartTooltip />} />
+                                          <Bar name="Revenue" dataKey="revenue" fill="#b2864e" radius={[0, 4, 4, 0]} />
+                                      </BarChart>
+                                  </ResponsiveContainer>
+                              </ChartPanel>
+                          </section>
+                      )}
 
-            {tab === 'salary' && role === 'BARBER' && <section className="report-panel">
-              <h2>My salary history</h2>
-              <p className="report-salary-total">Salary payments in range: <strong>KSh {money(data.salary.total)}</strong> · {data.salary.paymentCount} payment records</p>
-              <ReportTable columns={[
-                { key: 'paid_date', label: 'Payment date', format: (value) => formatDate(String(value)) },
-                { key: 'work_date', label: 'Work date', format: (value) => formatDate(String(value)) },
-                { key: 'entry_type', label: 'Type' },
-                { key: 'amount', label: 'Amount paid', format: (value) => `KSh ${money(value)}` },
-                { key: 'recorded_by', label: 'Recorded by' }, { key: 'notes', label: 'Notes' },
-              ]} rows={data.salary.history as ReportRow[]} emptyMessage="No salary payments in this date range." />
-            </section>}
-          </>}
+                      {(tab === "overview" || tab === "expenses") && role === "OWNER" && (
+                          <section className="report-section-grid">
+                              <ChartPanel title="Expenses by category">
+                                  <ResponsiveContainer width="100%" height="100%">
+                                      <BarChart
+                                          data={data.expenses?.byCategory ?? []}
+                                          margin={{ top: 10, right: 12, bottom: 40, left: 12 }}
+                                      >
+                                          <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
+                                          <XAxis
+                                              dataKey="category"
+                                              interval={0}
+                                              angle={-25}
+                                              textAnchor="end"
+                                              tick={{ fontSize: 8 }}
+                                          />
+                                          <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
+                                          <Tooltip content={<ChartTooltip />} />
+                                          <Bar name="Expenses" dataKey="amount" radius={[4, 4, 0, 0]}>
+                                              {(data.expenses?.byCategory ?? []).map((row, index) => (
+                                                  <Cell
+                                                      key={row.category_id}
+                                                      fill={chartColors[index % chartColors.length]}
+                                                  />
+                                              ))}
+                                          </Bar>
+                                      </BarChart>
+                                  </ResponsiveContainer>
+                              </ChartPanel>
+                              <ChartPanel title="Expenses over time">
+                                  <ResponsiveContainer width="100%" height="100%">
+                                      <LineChart
+                                          data={data.expenses?.trend ?? []}
+                                          margin={{ top: 10, right: 12, bottom: 4, left: 12 }}
+                                      >
+                                          <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
+                                          <XAxis
+                                              dataKey="period"
+                                              tickFormatter={formatPeriod}
+                                              tick={{ fontSize: 10 }}
+                                          />
+                                          <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
+                                          <Tooltip content={<ChartTooltip />} />
+                                          <Line
+                                              name="Total expenses"
+                                              type="monotone"
+                                              dataKey="total_expenses"
+                                              stroke="#b2864e"
+                                              strokeWidth={2.5}
+                                              dot={false}
+                                          />
+                                          <Line
+                                              name="Salary expenses"
+                                              type="monotone"
+                                              dataKey="salary_expenses"
+                                              stroke="#8a6d9e"
+                                              strokeWidth={2}
+                                              dot={false}
+                                          />
+                                      </LineChart>
+                                  </ResponsiveContainer>
+                              </ChartPanel>
+                          </section>
+                      )}
 
-      <p className="report-definition-note">
-        Sales use completed transactions and historical sale-item prices. Payment totals include only cash marked received and M-Pesa marked verified. Salary costs are included once in total expenses; stock usage is movement data, not another purchase expense.
-      </p>
-    </div>
-  )
+                      {(tab === "overview" || tab === "payments") && role === "OWNER" && (
+                          <section className="report-section-grid">
+                              <ChartPanel title="Confirmed payments by method">
+                                  {paymentData && Number(paymentData.total) > 0 ? (
+                                      <ResponsiveContainer width="100%" height="100%">
+                                          <PieChart>
+                                              <Pie
+                                                  data={[
+                                                      { name: "Cash received", value: Number(paymentData.cash_total) },
+                                                      {
+                                                          name: "M-Pesa verified",
+                                                          value: Number(paymentData.mpesa_total),
+                                                      },
+                                                  ].filter((item) => item.value > 0)}
+                                                  dataKey="value"
+                                                  nameKey="name"
+                                                  innerRadius={55}
+                                                  outerRadius={95}
+                                                  paddingAngle={4}
+                                                  label
+                                              >
+                                                  <Cell fill="#2d6142" />
+                                                  <Cell fill="#b2864e" />
+                                              </Pie>
+                                              <Tooltip
+                                                  formatter={(value) => {
+                                                      const numericValue =
+                                                          typeof value === "number"
+                                                              ? value
+                                                              : typeof value === "string" &&
+                                                                  Number.isFinite(Number(value))
+                                                                ? Number(value)
+                                                                : null;
+                                                      return numericValue === null
+                                                          ? "Value unavailable"
+                                                          : `KSh ${money(numericValue)}`;
+                                                  }}
+                                              />
+                                              <Legend />
+                                          </PieChart>
+                                      </ResponsiveContainer>
+                                  ) : (
+                                      <div className="empty-state">No confirmed payments in this date range.</div>
+                                  )}
+                              </ChartPanel>
+                              {paymentData && (
+                                  <div className="report-metrics-grid report-payment-metrics">
+                                      <MetricCard
+                                          label="Cash received"
+                                          value={`KSh ${money(paymentData.cash_total)}`}
+                                          note={`${paymentData.cash_count} transactions`}
+                                      />
+                                      <MetricCard
+                                          label="M-Pesa verified"
+                                          value={`KSh ${money(paymentData.mpesa_total)}`}
+                                          note={`${paymentData.mpesa_count} transactions`}
+                                      />
+                                      <MetricCard
+                                          label="Cash contribution"
+                                          value={`${Number(paymentData.total) ? ((Number(paymentData.cash_total) / Number(paymentData.total)) * 100).toFixed(1) : "0.0"}%`}
+                                      />
+                                      <MetricCard
+                                          label="M-Pesa contribution"
+                                          value={`${Number(paymentData.total) ? ((Number(paymentData.mpesa_total) / Number(paymentData.total)) * 100).toFixed(1) : "0.0"}%`}
+                                      />
+                                  </div>
+                              )}
+                          </section>
+                      )}
+
+                      {(tab === "overview" || tab === "customers") && role === "OWNER" && (
+                          <section className="report-section-grid report-customer-summary">
+                              <div className="report-metrics-grid">
+                                  <MetricCard
+                                      label="Registered customers"
+                                      value={String(data.customers?.registered_customers ?? 0)}
+                                  />
+                                  <MetricCard
+                                      label="New in period"
+                                      value={String(data.customers?.new_customers ?? 0)}
+                                  />
+                                  <MetricCard
+                                      label="Returning customers"
+                                      value={String(data.customers?.returning_customers ?? 0)}
+                                      note="2+ completed sales in this range"
+                                  />
+                              </div>
+                              <ChartPanel title="Most frequent customers">
+                                  <ReportTable
+                                      columns={[
+                                          { key: "customer_name", label: "Customer" },
+                                          { key: "visits", label: "Visits" },
+                                          {
+                                              key: "spending",
+                                              label: "Spending",
+                                              format: (value) => `KSh ${money(value)}`,
+                                          },
+                                          {
+                                              key: "last_visit",
+                                              label: "Last visit",
+                                              format: (value) => formatDate(String(value)),
+                                          },
+                                      ]}
+                                      rows={(data.customers?.mostFrequent ?? []) as unknown as ReportRow[]}
+                                  />
+                              </ChartPanel>
+                          </section>
+                      )}
+                      {(tab === "barbers" || (tab === "overview" && role === "OWNER")) && role === "OWNER" && (
+                          <section className="report-panel">
+                              <h2>Barber performance</h2>
+                              <ReportTable
+                                  columns={[
+                                      { key: "barber_name", label: "Barber" },
+                                      { key: "role", label: "Role" },
+                                      { key: "service_count", label: "Services performed" },
+                                      { key: "sale_count", label: "Sales" },
+                                      {
+                                          key: "revenue",
+                                          label: "Service revenue",
+                                          format: (value) => `KSh ${money(value)}`,
+                                      },
+                                      {
+                                          key: "average_sale_value",
+                                          label: "Average sale",
+                                          format: (value) => `KSh ${money(value)}`,
+                                      },
+                                  ]}
+                                  rows={(data.barbers ?? []) as unknown as ReportRow[]}
+                                  emptyMessage="No completed services for this period."
+                              />
+                          </section>
+                      )}
+
+                      {(tab === "sales" || tab === "overview") && (
+                          <section className="report-panel">
+                              <div className="report-panel-heading">
+                                  <h2>Sales detail</h2>
+                                  {tab === "sales" && (
+                                      <div className="report-chart-control">
+                                          <label>
+                                              Services sort
+                                              <select
+                                                  value={serviceSort}
+                                                  onChange={(event) =>
+                                                      setServiceSort(event.target.value as typeof serviceSort)
+                                                  }
+                                              >
+                                                  <option value="revenue">Highest revenue</option>
+                                                  <option value="performed">Most performed</option>
+                                              </select>
+                                          </label>
+                                      </div>
+                                  )}
+                              </div>
+                              <ReportTable
+                                  columns={[
+                                      { key: "sale_number", label: "Reference" },
+                                      {
+                                          key: "sold_at",
+                                          label: "Date",
+                                          format: (value) => formatTimestamp(String(value)),
+                                      },
+                                      { key: "customer_name", label: "Customer" },
+                                      { key: "service_name", label: "Service" },
+                                      { key: "barber_name", label: "Barber" },
+                                      { key: "payment_method", label: "Method" },
+                                      { key: "amount", label: "Amount", format: (value) => `KSh ${money(value)}` },
+                                  ]}
+                                  rows={data.sales.history.rows as ReportRow[]}
+                                  emptyMessage="No completed sales in this date range."
+                              />
+                              {tab === "sales" && (
+                                  <div className="report-table-footer">
+                                      <span>
+                                          {data.sales.history.total} service records · Page {page}
+                                      </span>
+                                      <div>
+                                          <button
+                                              className="secondary-button"
+                                              disabled={page <= 1}
+                                              onClick={() => setPage((value) => value - 1)}
+                                          >
+                                              Previous
+                                          </button>
+                                          <button
+                                              className="secondary-button"
+                                              disabled={page * data.sales.history.pageSize >= data.sales.history.total}
+                                              onClick={() => setPage((value) => value + 1)}
+                                          >
+                                              Next
+                                          </button>
+                                      </div>
+                                  </div>
+                              )}
+                          </section>
+                      )}
+
+                      {tab === "expenses" && role === "OWNER" && (
+                          <section className="report-panel">
+                              <div className="report-panel-heading">
+                                  <h2>Expense records</h2>
+                                  <span>{data.expenses?.history.total ?? 0} records</span>
+                              </div>
+                              <ReportTable
+                                  columns={[
+                                      {
+                                          key: "expense_date",
+                                          label: "Expense date",
+                                          format: (value) => formatDate(String(value)),
+                                      },
+                                      { key: "title", label: "Title" },
+                                      { key: "category", label: "Category" },
+                                      { key: "description", label: "Description" },
+                                      { key: "payment_method", label: "Payment" },
+                                      { key: "amount", label: "Amount", format: (value) => `KSh ${money(value)}` },
+                                      { key: "recorded_by", label: "Recorded by" },
+                                  ]}
+                                  rows={(data.expenses?.history.rows ?? []) as ReportRow[]}
+                              />
+                              <div className="report-table-footer">
+                                  <span>Page {page}</span>
+                                  <div>
+                                      <button
+                                          className="secondary-button"
+                                          disabled={page <= 1}
+                                          onClick={() => setPage((value) => value - 1)}
+                                      >
+                                          Previous
+                                      </button>
+                                      <button
+                                          className="secondary-button"
+                                          disabled={
+                                              page * (data.expenses?.history.pageSize ?? 25) >=
+                                              (data.expenses?.history.total ?? 0)
+                                          }
+                                          onClick={() => setPage((value) => value + 1)}
+                                      >
+                                          Next
+                                      </button>
+                                  </div>
+                              </div>
+                          </section>
+                      )}
+
+                      {tab === "barbers" && role === "OWNER" && (
+                          <section className="report-panel">
+                              <h2>Sales by service</h2>
+                              <ReportTable
+                                  columns={[
+                                      { key: "service_name", label: "Service" },
+                                      { key: "service_count", label: "Times performed" },
+                                      { key: "sale_count", label: "Sales" },
+                                      { key: "revenue", label: "Revenue", format: (value) => `KSh ${money(value)}` },
+                                      {
+                                          key: "contribution_percent",
+                                          label: "Contribution",
+                                          format: (value) => `${value}%`,
+                                      },
+                                  ]}
+                                  rows={data.sales.byService as unknown as ReportRow[]}
+                              />
+                          </section>
+                      )}
+
+                      {(tab === "overview" || tab === "expenses") && role === "OWNER" && (
+                          <section className="report-panel">
+                              <div className="report-panel-heading">
+                                  <h2>Salary payments</h2>
+                                  <span>
+                                      KSh {money(data.salary.total)} · {data.salary.paymentCount} payments
+                                  </span>
+                              </div>
+                              <ReportTable
+                                  columns={[
+                                      {
+                                          key: "paid_date",
+                                          label: "Payment date",
+                                          format: (value) => formatDate(String(value)),
+                                      },
+                                      { key: "barber_name", label: "Barber" },
+                                      {
+                                          key: "work_date",
+                                          label: "Work date",
+                                          format: (value) => formatDate(String(value)),
+                                      },
+                                      { key: "entry_type", label: "Type" },
+                                      { key: "amount", label: "Amount", format: (value) => `KSh ${money(value)}` },
+                                      { key: "recorded_by", label: "Recorded by" },
+                                      { key: "notes", label: "Notes" },
+                                  ]}
+                                  rows={data.salary.history as ReportRow[]}
+                              />
+                          </section>
+                      )}
+
+                      {tab === "salary" && role === "BARBER" && (
+                          <section className="report-panel">
+                              <h2>My salary history</h2>
+                              <p className="report-salary-total">
+                                  Salary payments in range: <strong>KSh {money(data.salary.total)}</strong> ·{" "}
+                                  {data.salary.paymentCount} payment records
+                              </p>
+                              <ReportTable
+                                  columns={[
+                                      {
+                                          key: "paid_date",
+                                          label: "Payment date",
+                                          format: (value) => formatDate(String(value)),
+                                      },
+                                      {
+                                          key: "work_date",
+                                          label: "Work date",
+                                          format: (value) => formatDate(String(value)),
+                                      },
+                                      { key: "entry_type", label: "Type" },
+                                      { key: "amount", label: "Amount paid", format: (value) => `KSh ${money(value)}` },
+                                      { key: "recorded_by", label: "Recorded by" },
+                                      { key: "notes", label: "Notes" },
+                                  ]}
+                                  rows={data.salary.history as ReportRow[]}
+                                  emptyMessage="No salary payments in this date range."
+                              />
+                          </section>
+                      )}
+                  </>
+              )
+          )}
+
+          <p className="report-definition-note">
+              Sales use completed transactions and historical sale-item prices. Payment totals include only cash marked
+              received and M-Pesa marked verified. Salary costs are included once in total expenses.{" "}
+          </p>
+      </div>
+  );
 }
 
 export function ReportsPage({ role }: { role: UserRole }) {
