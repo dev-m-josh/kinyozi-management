@@ -1,4 +1,4 @@
-import { Component, useMemo, useState, type ErrorInfo, type ReactNode } from 'react'
+import { Component, useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Bar,
@@ -212,28 +212,32 @@ function rowsForTab(data: ReportResponse, tab: ReportTab): { columns: string[]; 
 }
 
 class ReportsErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
-  state = { hasError: false }
+    state = { hasError: false };
 
-  static getDerivedStateFromError() {
-    return { hasError: true }
-  }
-
-  componentDidCatch(error: Error, _info: ErrorInfo) {
-    console.error('Reports page rendering failed:', error)
-  }
-
-  retry = () => this.setState({ hasError: false })
-
-  render() {
-    if (this.state.hasError) {
-      return <div className="panel report-error-state" role="alert">
-        <h2>Reports could not be displayed</h2>
-        <p>One of the report values or charts could not be rendered. Your filters have been kept.</p>
-        <button type="button" className="primary-button" onClick={this.retry}>Retry reports</button>
-      </div>
+    static getDerivedStateFromError() {
+        return { hasError: true };
     }
-    return this.props.children
-  }
+
+    componentDidCatch(error: Error) {
+        console.error("Reports page rendering failed:", error);
+    }
+
+    retry = () => this.setState({ hasError: false });
+
+    render() {
+        if (this.state.hasError) {
+            return (
+                <div className="panel report-error-state" role="alert">
+                    <h2>Reports could not be displayed</h2>
+                    <p>One of the report values or charts could not be rendered. Your filters have been kept.</p>
+                    <button type="button" className="primary-button" onClick={this.retry}>
+                        Retry reports
+                    </button>
+                </div>
+            );
+        }
+        return this.props.children;
+    }
 }
 
 function ReportsPageContent({ role }: { role: UserRole }) {
