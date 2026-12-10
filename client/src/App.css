@@ -640,7 +640,10 @@ select:focus { border-color:#b9915d;outline:none;box-shadow:0 0 0 3px rgba(185,1
   .report-metrics-grid { grid-template-columns:repeat(2,minmax(0,1fr));gap:7px; }
   .report-metric-card { padding:11px; }
   .report-metric-card strong { font-size:15px; }
-  .report-section-grid { grid-template-columns:minmax(0,1fr);gap:10px; }
+  .report-section-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
   .report-filter-fields { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
   .report-filter-fields input,.report-filter-fields select { min-width:0;width:100%; }
   .report-search { grid-column:1 / -1; }

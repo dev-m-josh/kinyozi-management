@@ -5,7 +5,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  ComposedChart,
   Legend,
   Line,
   LineChart,
@@ -285,21 +284,6 @@ function ReportsPageContent({ role }: { role: UserRole }) {
   const salesMetrics = data?.sales.metrics ?? {}
   const expenseMetrics = data?.expenses?.metrics ?? {}
   const paymentData = data?.payments
-  const revenueExpenseTrend = useMemo(() => {
-    const salesByPeriod = new Map((data?.sales.trend ?? []).map((row) => [row.period, row]))
-    const expensesByPeriod = new Map((data?.expenses?.trend ?? []).map((row) => [row.period, row]))
-    return [...new Set([...salesByPeriod.keys(), ...expensesByPeriod.keys()])]
-      .sort()
-      .map((period) => {
-      const salesRow = salesByPeriod.get(period)
-      const expenseRow = expensesByPeriod.get(period)
-      return {
-        period,
-        revenue: salesRow?.revenue ?? '0',
-        total_expenses: expenseRow?.total_expenses ?? '0',
-      }
-    })
-  }, [data?.expenses?.trend, data?.sales.trend])
 
   const changePreset = (next: DatePreset) => {
     setPreset(next)
@@ -605,39 +589,33 @@ function ReportsPageContent({ role }: { role: UserRole }) {
                                       </LineChart>
                                   </ResponsiveContainer>
                               </ChartPanel>
-                              {role === "OWNER" && (
-                                  <ChartPanel title="Revenue vs expenses">
-                                      <ResponsiveContainer width="100%" height="100%">
-                                          <ComposedChart
-                                              data={revenueExpenseTrend}
-                                              margin={{ top: 10, right: 12, bottom: 4, left: 12 }}
-                                          >
-                                              <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                                              <XAxis
-                                                  dataKey="period"
-                                                  tickFormatter={formatPeriod}
-                                                  tick={{ fontSize: 10 }}
-                                              />
-                                              <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
-                                              <Tooltip content={<ChartTooltip />} />
-                                              <Legend />
-                                              <Bar
-                                                  name="Expenses"
-                                                  dataKey="total_expenses"
-                                                  fill="#b2864e"
-                                                  radius={[4, 4, 0, 0]}
-                                              />
-                                              <Line
-                                                  name="Sales revenue"
-                                                  dataKey="revenue"
-                                                  stroke="#2d6142"
-                                                  strokeWidth={2}
-                                                  dot={false}
-                                              />
-                                          </ComposedChart>
-                                      </ResponsiveContainer>
-                                  </ChartPanel>
-                              )}
+                              <ChartPanel title="Expenses by category">
+                                  <ResponsiveContainer width="100%" height="100%">
+                                      <BarChart
+                                          data={data.expenses?.byCategory ?? []}
+                                          margin={{ top: 10, right: 12, bottom: 40, left: 12 }}
+                                      >
+                                          <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
+                                          <XAxis
+                                              dataKey="category"
+                                              interval={0}
+                                              angle={-25}
+                                              textAnchor="end"
+                                              tick={{ fontSize: 8 }}
+                                          />
+                                          <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
+                                          <Tooltip content={<ChartTooltip />} />
+                                          <Bar name="Expenses" dataKey="amount" radius={[4, 4, 0, 0]}>
+                                              {(data.expenses?.byCategory ?? []).map((row, index) => (
+                                                  <Cell
+                                                      key={row.category_id}
+                                                      fill={chartColors[index % chartColors.length]}
+                                                  />
+                                              ))}
+                                          </Bar>
+                                      </BarChart>
+                                  </ResponsiveContainer>
+                              </ChartPanel>
                           </section>
                       )}
 
@@ -706,68 +684,7 @@ function ReportsPageContent({ role }: { role: UserRole }) {
                       )}
 
                       {(tab === "overview" || tab === "expenses") && role === "OWNER" && (
-                          <section className="report-section-grid">
-                              <ChartPanel title="Expenses by category">
-                                  <ResponsiveContainer width="100%" height="100%">
-                                      <BarChart
-                                          data={data.expenses?.byCategory ?? []}
-                                          margin={{ top: 10, right: 12, bottom: 40, left: 12 }}
-                                      >
-                                          <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                                          <XAxis
-                                              dataKey="category"
-                                              interval={0}
-                                              angle={-25}
-                                              textAnchor="end"
-                                              tick={{ fontSize: 8 }}
-                                          />
-                                          <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
-                                          <Tooltip content={<ChartTooltip />} />
-                                          <Bar name="Expenses" dataKey="amount" radius={[4, 4, 0, 0]}>
-                                              {(data.expenses?.byCategory ?? []).map((row, index) => (
-                                                  <Cell
-                                                      key={row.category_id}
-                                                      fill={chartColors[index % chartColors.length]}
-                                                  />
-                                              ))}
-                                          </Bar>
-                                      </BarChart>
-                                  </ResponsiveContainer>
-                              </ChartPanel>
-                              <ChartPanel title="Expenses over time">
-                                  <ResponsiveContainer width="100%" height="100%">
-                                      <LineChart
-                                          data={data.expenses?.trend ?? []}
-                                          margin={{ top: 10, right: 12, bottom: 4, left: 12 }}
-                                      >
-                                          <CartesianGrid stroke="#edf0ea" strokeDasharray="3 3" />
-                                          <XAxis
-                                              dataKey="period"
-                                              tickFormatter={formatPeriod}
-                                              tick={{ fontSize: 10 }}
-                                          />
-                                          <YAxis tickFormatter={currencyTick} tick={{ fontSize: 10 }} />
-                                          <Tooltip content={<ChartTooltip />} />
-                                          <Line
-                                              name="Total expenses"
-                                              type="monotone"
-                                              dataKey="total_expenses"
-                                              stroke="#b2864e"
-                                              strokeWidth={2.5}
-                                              dot={false}
-                                          />
-                                          <Line
-                                              name="Salary expenses"
-                                              type="monotone"
-                                              dataKey="salary_expenses"
-                                              stroke="#8a6d9e"
-                                              strokeWidth={2}
-                                              dot={false}
-                                          />
-                                      </LineChart>
-                                  </ResponsiveContainer>
-                              </ChartPanel>
-                          </section>
+                          <section className="report-section-grid"></section>
                       )}
 
                       {(tab === "overview" || tab === "payments") && role === "OWNER" && (
