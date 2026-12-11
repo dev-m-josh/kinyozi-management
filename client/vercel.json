@@ -3,6 +3,10 @@
         {
             "source": "/api/(.*)",
             "destination": "https://kinyozipro-api.onrender.com/api/$1"
+        },
+        {
+            "source": "/(.*)",
+            "destination": "/index.html"
         }
     ]
 }
